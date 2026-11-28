@@ -1,0 +1,38 @@
+# Google Cloud Build configuration for the independent tidyups.ca edition
+# Serves tidyups.ca, app.tidyups.ca, pre.tidyups.ca, and hub.tidyups.ca from Cloud Run
+steps:
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '--build-arg'
+      - 'VITE_BRAND_EDITION=tidyups.ca'
+      - '-t'
+      - 'gcr.io/$PROJECT_ID/tidyups-ca-web:$COMMIT_SHA'
+      - '-t'
+      - 'gcr.io/$PROJECT_ID/tidyups-ca-web:latest'
+      - '.'
+
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'push'
+      - 'gcr.io/$PROJECT_ID/tidyups-ca-web:$COMMIT_SHA'
+
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: gcloud
+    args:
+      - 'run'
+      - 'deploy'
+      - 'tidyups-ca-web'
+      - '--image'
+      - 'gcr.io/$PROJECT_ID/tidyups-ca-web:$COMMIT_SHA'
+      - '--region'
+      - 'us-east1'
+      - '--platform'
+      - 'managed'
+      - '--allow-unauthenticated'
+      - '--set-env-vars'
+      - 'NODE_ENV=production,BRAND_EDITION=tidyups.ca,VITE_BRAND_EDITION=tidyups.ca'
+
+images:
+  - 'gcr.io/$PROJECT_ID/tidyups-ca-web:$COMMIT_SHA'
+  - 'gcr.io/$PROJECT_ID/tidyups-ca-web:latest'

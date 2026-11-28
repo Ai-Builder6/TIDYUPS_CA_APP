@@ -1,0 +1,137 @@
+import { BUSINESS_INFO } from '../data/siteData';
+
+interface LegalPageProps {
+  mode: 'terms' | 'privacy';
+}
+
+export function LegalPage({ mode }: LegalPageProps) {
+  if (mode === 'privacy') {
+    return (
+      <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-8">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#6D28D9] dark:text-[#C4B5FD] mb-2">
+            Legal & Privacy · Alberta PIPA Compliant
+          </p>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#1A0B2E] dark:text-white mb-2">
+            Privacy Policy
+          </h1>
+          <p className="text-xs font-mono text-slate-500">
+            Effective 2026 · {BUSINESS_INFO.name}
+          </p>
+        </div>
+
+        <div className="space-y-6 text-sm sm:text-base text-slate-700 dark:text-purple-100/85 leading-relaxed">
+          <section className="space-y-2">
+            <h2 className="font-display text-xl font-bold text-[#1A0B2E] dark:text-white">
+              1. Information We Collect
+            </h2>
+            <p>
+              When you book a cleaning service, submit a contact inquiry, or open a support ticket on tidyups.ca or app.tidyups.ca, we collect only the information necessary to schedule and deliver your cleaning: your name, phone number, email address, property street address, entry instructions, and service preferences.
+            </p>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="font-display text-xl font-bold text-[#1A0B2E] dark:text-white">
+              2. How We Use & Protect Your Data
+            </h2>
+            <p>
+              Your booking details are used solely to dispatch your Edmonton cleaning crew, send appointment updates, and provide invoices. We never sell or rent customer personal data to third-party marketers. Records are stored securely with strict owner-only access controls.
+            </p>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="font-display text-xl font-bold text-[#1A0B2E] dark:text-white">
+              3. Google Maps & Address Autocomplete
+            </h2>
+            <p>
+              Our booking and service-area pages incorporate Google Maps Platform features (including Places street-address autocomplete and interactive maps). By using these features, you are also bound by the{' '}
+              <a
+                href="https://maps.google.com/help/terms_maps/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[#6D28D9] dark:text-[#C4B5FD] underline"
+              >
+                Google Maps/Google Earth Additional Terms of Service
+              </a>{' '}
+              and the{' '}
+              <a
+                href="https://policies.google.com/privacy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[#6D28D9] dark:text-[#C4B5FD] underline"
+              >
+                Google Privacy Policy
+              </a>
+              .
+            </p>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="font-display text-xl font-bold text-[#1A0B2E] dark:text-white">
+              4. Contact Our Privacy Officer
+            </h2>
+            <p>
+              To request access to or deletion of your booking history, email{' '}
+              <span className="font-semibold">{BUSINESS_INFO.supportEmail}</span> or write to{' '}
+              {BUSINESS_INFO.address}.
+            </p>
+          </section>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-8">
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-wider text-[#6D28D9] dark:text-[#C4B5FD] mb-2">
+          Service Agreement · Edmonton, AB
+        </p>
+        <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#1A0B2E] dark:text-white mb-2">
+          Terms & Conditions
+        </h1>
+        <p className="text-xs font-mono text-slate-500">
+          Effective 2026 · {BUSINESS_INFO.name}
+        </p>
+      </div>
+
+      <div className="space-y-6 text-sm sm:text-base text-slate-700 dark:text-purple-100/85 leading-relaxed">
+        <section className="space-y-2">
+          <h2 className="font-display text-xl font-bold text-[#1A0B2E] dark:text-white">
+            1. Booking & Arrival Windows
+          </h2>
+          <p>
+            Online booking requests provide transparent estimated CAD totals based on the room count, square footage band, and add-ons selected. Arrival windows allow our crews reasonable flexibility for Edmonton traffic and weather conditions.
+          </p>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="font-display text-xl font-bold text-[#1A0B2E] dark:text-white">
+            2. 24-Hour Satisfaction Guarantee
+          </h2>
+          <p>
+            If any item included in your cleaning checklist does not meet your expectations, contact us within 24 hours of service completion via {BUSINESS_INFO.supportEmail} or {BUSINESS_INFO.phoneDisplay}, and we will promptly arrange a complimentary touch-up.
+          </p>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="font-display text-xl font-bold text-[#1A0B2E] dark:text-white">
+            3. Cancellations & Rescheduling
+          </h2>
+          <p>
+            You may reschedule or cancel free of charge with at least 24 hours notice prior to your scheduled arrival window. Same-day cancellations or lockout visits where crews cannot gain access may incur a dispatch fee.
+          </p>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="font-display text-xl font-bold text-[#1A0B2E] dark:text-white">
+            4. Safety & Insurance
+          </h2>
+          <p>
+            All Tidyups pros are covered by Alberta WCB and commercial general liability insurance. For crew safety, cleaners do not climb higher than a 2-step stool, move heavy furniture exceeding 40 lbs, or handle biohazardous waste.
+          </p>
+        </section>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,10 @@
+{
+  "name": "Tidyups Cleaning Service Inc.",
+  "description": "Edmonton residential, deep, move-out, and commercial cleaning with an AI instant estimator and built-in WordPress SEO & backlink preservation.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

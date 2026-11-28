@@ -1,0 +1,145 @@
+{
+  "entities": {
+    "BookingRecord": {
+      "title": "BookingRecord",
+      "description": "Customer cleaning booking submitted from /booking or homepage quick booking form.",
+      "type": "object",
+      "properties": {
+        "confirmationCode": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "minLength": 5, "maxLength": 160 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 40 },
+        "area": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "service": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "preferredDate": { "type": "string", "maxLength": 40 },
+        "arrivalWindow": { "type": "string", "maxLength": 60 },
+        "frequency": { "type": "string", "maxLength": 40 },
+        "propertyType": { "type": "string", "maxLength": 80 },
+        "bedrooms": { "type": "number" },
+        "bathrooms": { "type": "number" },
+        "sqftBand": { "type": "string", "maxLength": 60 },
+        "streetAddress": { "type": "string", "maxLength": 200 },
+        "postalCode": { "type": "string", "maxLength": 20 },
+        "entryMethod": { "type": "string", "maxLength": 80 },
+        "addOns": { "type": "array", "description": "Up to 12 selected cleaning add-on labels." },
+        "estimatedTotalCad": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 1200 },
+        "status": { "type": "string", "enum": ["new", "confirmed", "completed", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["confirmationCode", "fullName", "email", "phone", "area", "service", "status", "createdAt"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "General inquiry submitted from /contact.",
+      "type": "object",
+      "properties": {
+        "referenceId": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "minLength": 5, "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "area": { "type": "string", "maxLength": 80 },
+        "topic": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["new", "replied", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["referenceId", "fullName", "email", "topic", "message", "status", "createdAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Customer support request submitted from /support.",
+      "type": "object",
+      "properties": {
+        "ticketId": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "minLength": 5, "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "bookingRef": { "type": "string", "maxLength": 40 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "details": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["open", "in_progress", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ticketId", "fullName", "email", "category", "details", "status", "createdAt"]
+    },
+    "OwnerLink": {
+      "title": "OwnerLink",
+      "description": "Custom quick-launch link or tool pinned in the Tidyups Owner Hub.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "url": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "category": { "type": "string", "enum": ["Booking & Dispatch", "Website & SEO", "Google Drive & Sheets", "Marketing & Reviews", "Operations"] },
+        "accentColor": { "type": "string", "enum": ["purple", "pink", "emerald", "blue", "amber", "teal"] },
+        "description": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "title", "url", "category", "accentColor", "createdAt"]
+    },
+    "OwnerWorkspaceConfig": {
+      "title": "OwnerWorkspaceConfig",
+      "description": "Persisted Google Drive folder, Color-Tab Google Sheet metadata, and last rebuild ZIP backup record.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "driveFolderId": { "type": "string", "maxLength": 128 },
+        "driveFolderName": { "type": "string", "maxLength": 160 },
+        "driveFolderUrl": { "type": "string", "maxLength": 300 },
+        "masterSheetId": { "type": "string", "maxLength": 128 },
+        "masterSheetName": { "type": "string", "maxLength": 160 },
+        "masterSheetUrl": { "type": "string", "maxLength": 300 },
+        "lastZipFileId": { "type": "string", "maxLength": 128 },
+        "lastZipFileName": { "type": "string", "maxLength": 160 },
+        "lastZipFileUrl": { "type": "string", "maxLength": 300 },
+        "lastSyncIso": { "type": "string", "maxLength": 64 },
+        "pinnedDriveFileIds": { "type": "array", "description": "Up to 20 pinned Drive file IDs selected via Google Picker." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "createdAt", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized Tidyups owner/admin registry.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "minLength": 5, "maxLength": 160 },
+        "role": { "type": "string", "enum": ["owner", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/BookingRecord" },
+      "description": "Customer cleaning bookings created publicly; readable and manageable strictly by verified Tidyups admins."
+    },
+    "/contact_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Contact form inquiries created publicly; readable and manageable strictly by verified Tidyups admins."
+    },
+    "/support_tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Customer support tickets created publicly; readable and manageable strictly by verified Tidyups admins."
+    },
+    "/owner_links/{linkId}": {
+      "schema": { "$ref": "#/entities/OwnerLink" },
+      "description": "Owner Hub quick-launch links and tools managed strictly by verified Tidyups admins."
+    },
+    "/owner_workspace/{workspaceId}": {
+      "schema": { "$ref": "#/entities/OwnerWorkspaceConfig" },
+      "description": "Linked Google Drive folder, Color-Tab Google Sheet, and rebuild ZIP backup state."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin role registry checked by Firestore security rules."
+    }
+  }
+}
