@@ -10,6 +10,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
+import { FrequentlyAskedQuestions } from '../components/FrequentlyAskedQuestions';
 import { saveSupportTicketToFirestore } from '../lib/firebase';
 
 const CATEGORIES = [
@@ -168,8 +169,20 @@ export function SupportPage({ onNavigate }: SupportPageProps) {
         </div>
       </div>
 
+      <FrequentlyAskedQuestions
+        onNavigate={onNavigate}
+        onJumpToForm={() => {
+          document
+            .getElementById('support-ticket-form')
+            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }}
+      />
+
       {ticketId ? (
-        <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800/60 bg-white dark:bg-[#140D26] p-8 text-center space-y-4">
+        <div
+          id="support-ticket-form"
+          className="rounded-2xl border border-emerald-200 dark:border-emerald-800/60 bg-white dark:bg-[#140D26] p-8 text-center space-y-4"
+        >
           <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" />
           <h2 className="font-display text-2xl font-bold text-[#1A0B2E] dark:text-white">
             Support Ticket Opened
@@ -187,8 +200,9 @@ export function SupportPage({ onNavigate }: SupportPageProps) {
         </div>
       ) : (
         <form
+          id="support-ticket-form"
           onSubmit={handleSubmit}
-          className="rounded-2xl border border-purple-100 dark:border-purple-900/60 bg-white dark:bg-[#140D26] p-6 sm:p-8 space-y-5"
+          className="rounded-2xl border border-purple-100 dark:border-purple-900/60 bg-white dark:bg-[#140D26] p-6 sm:p-8 space-y-5 scroll-mt-24"
         >
           <h2 className="font-display text-xl font-bold text-[#1A0B2E] dark:text-white">
             Open a Support Ticket
