@@ -311,6 +311,7 @@ async function startServer() {
       { loc: `${baseDomain}/support`, priority: '0.8', changefreq: 'monthly' },
       { loc: `${baseDomain}/terms`, priority: '0.5', changefreq: 'yearly' },
       { loc: `${baseDomain}/privacy`, priority: '0.5', changefreq: 'yearly' },
+      { loc: `${baseDomain}/data-deletion`, priority: '0.5', changefreq: 'yearly' },
     ];
 
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -425,6 +426,8 @@ ${urls
       '/privacy',
       '/terms',
       '/t&c',
+      '/data-deletion',
+      '/delete-data',
       '/services',
       '/locations',
       '/blog',

@@ -1042,6 +1042,15 @@ export function getRouteSeoMeta(
         canonicalPath: '/privacy',
         ogType: 'website',
       };
+    case '/data-deletion':
+    case '/delete-data':
+      return {
+        title: `User Data Deletion Request | ${profile.brandName}`,
+        description:
+          'Request permanent deletion of your Tidyups Cleaning Service Inc. booking history, saved property addresses, entry notes, and personal contact records.',
+        canonicalPath: '/data-deletion',
+        ogType: 'website',
+      };
     case '/seo-migration':
       return {
         title: `WordPress SEO & 301 Redirect Verification | ${profile.brandName}`,

@@ -1,5 +1,15 @@
 import React, { useState } from 'react';
-import { CheckCircle2, LifeBuoy, Loader2, ShieldCheck } from 'lucide-react';
+import {
+  CheckCircle2,
+  FileText,
+  LifeBuoy,
+  Loader2,
+  Lock,
+  Phone,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 import { saveSupportTicketToFirestore } from '../lib/firebase';
 
 const CATEGORIES = [
@@ -7,10 +17,15 @@ const CATEGORIES = [
   '24-Hour Satisfaction Re-Clean Request',
   'Entry / Keypad / Parking Update',
   'Invoice or Receipt Copy',
+  'Data Deletion Request',
   'General Support Question',
 ];
 
-export function SupportPage() {
+interface SupportPageProps {
+  onNavigate?: (path: string) => void;
+}
+
+export function SupportPage({ onNavigate }: SupportPageProps) {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -20,6 +35,14 @@ export function SupportPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ticketId, setTicketId] = useState<string | null>(null);
+
+  const go = (path: string) => {
+    if (onNavigate) {
+      onNavigate(path);
+    } else {
+      window.location.href = path;
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,15 +83,59 @@ export function SupportPage() {
   return (
     <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-12 lg:py-16 space-y-10">
       <div className="max-w-2xl">
-        <p className="text-xs font-semibold uppercase tracking-wider text-[#6D28D9] dark:text-[#C4B5FD] mb-2">
+        <p className="text-xs font-extrabold uppercase tracking-widest text-fuchsia-600 dark:text-pink-400 mb-2">
           Customer Care · 24-Hour Guarantee
         </p>
-        <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#1A0B2E] dark:text-white mb-3">
+        <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#1E0A3C] dark:text-white mb-3">
           How can we help with your booking?
         </h1>
-        <p className="text-base text-slate-600 dark:text-purple-200/80 leading-relaxed">
+        <p className="text-base text-slate-600 dark:text-fuchsia-100/80 leading-relaxed">
           Need to adjust your arrival window, share a new door code, or request a complimentary touch-up under our 24-hour satisfaction guarantee? Open a priority ticket below.
         </p>
+      </div>
+
+      {/* Bright Bold Quick Navigation Links */}
+      <div className="rounded-2xl bg-[#0B0620] border border-fuchsia-500/30 px-5 py-4 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-xs sm:text-sm">
+        <button
+          type="button"
+          onClick={() => go('/booking')}
+          className="inline-flex items-center gap-1.5 font-extrabold text-[#FF4D9D] hover:text-[#F472B6] underline decoration-2 underline-offset-4 cursor-pointer"
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          Book Cleaning
+        </button>
+        <button
+          type="button"
+          onClick={() => go('/privacy')}
+          className="inline-flex items-center gap-1.5 font-extrabold text-[#38BDF8] hover:text-[#7DD3FC] underline decoration-2 underline-offset-4 cursor-pointer"
+        >
+          <Lock className="h-3.5 w-3.5" />
+          Privacy Policy
+        </button>
+        <button
+          type="button"
+          onClick={() => go('/t&c')}
+          className="inline-flex items-center gap-1.5 font-extrabold text-[#C084FC] hover:text-[#E9D5FF] underline decoration-2 underline-offset-4 cursor-pointer"
+        >
+          <FileText className="h-3.5 w-3.5" />
+          Terms &amp; Conditions
+        </button>
+        <button
+          type="button"
+          onClick={() => go('/data-deletion')}
+          className="inline-flex items-center gap-1.5 font-extrabold text-[#FB7185] hover:text-[#FDA4AF] underline decoration-2 underline-offset-4 cursor-pointer"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+          Data Deletion
+        </button>
+        <button
+          type="button"
+          onClick={() => go('/contact')}
+          className="inline-flex items-center gap-1.5 font-extrabold text-[#34D399] hover:text-[#6EE7B7] underline decoration-2 underline-offset-4 cursor-pointer"
+        >
+          <Phone className="h-3.5 w-3.5" />
+          Contact Us
+        </button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

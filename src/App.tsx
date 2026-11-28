@@ -21,6 +21,7 @@ import { BookingPage } from './pages/BookingPage';
 import { ContactPage } from './pages/ContactPage';
 import { SupportPage } from './pages/SupportPage';
 import { LegalPage } from './pages/LegalPage';
+import { DataDeletionPage } from './pages/DataDeletionPage';
 import { SeoMigrationPage } from './pages/SeoMigrationPage';
 import { OwnerHubPage } from './pages/OwnerHubPage';
 
@@ -132,13 +133,16 @@ export default function App() {
       return <ContactPage />;
     }
     if (effectivePath === '/support') {
-      return <SupportPage />;
+      return <SupportPage onNavigate={navigate} />;
     }
     if (effectivePath === '/terms' || effectivePath === '/t&c') {
-      return <LegalPage mode="terms" />;
+      return <LegalPage mode="terms" onNavigate={navigate} />;
     }
     if (effectivePath === '/privacy') {
-      return <LegalPage mode="privacy" />;
+      return <LegalPage mode="privacy" onNavigate={navigate} />;
+    }
+    if (effectivePath === '/data-deletion' || effectivePath === '/delete-data') {
+      return <DataDeletionPage onNavigate={navigate} />;
     }
     if (effectivePath === '/seo-migration') {
       return <SeoMigrationPage />;
