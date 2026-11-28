@@ -157,22 +157,25 @@ export async function createColorTabMasterSheet(
       sheets: [
         {
           properties: {
+            sheetId: 101,
             title: 'Bookings',
-            tabColorStyle: { rgbColor: { red: 0.43, green: 0.16, blue: 0.85 } },
+            tabColorStyle: { rgbColor: { red: 0.58, green: 0.2, blue: 0.92 } }, // Electric Purple
             gridProperties: { frozenRowCount: 1 },
           },
         },
         {
           properties: {
+            sheetId: 102,
             title: 'Contact Inquiries',
-            tabColorStyle: { rgbColor: { red: 0.93, green: 0.28, blue: 0.6 } },
+            tabColorStyle: { rgbColor: { red: 0.93, green: 0.28, blue: 0.6 } }, // Vibrant Hot Pink
             gridProperties: { frozenRowCount: 1 },
           },
         },
         {
           properties: {
+            sheetId: 103,
             title: 'Support Tickets',
-            tabColorStyle: { rgbColor: { red: 0.06, green: 0.72, blue: 0.5 } },
+            tabColorStyle: { rgbColor: { red: 0.02, green: 0.71, blue: 0.83 } }, // Bright Cyan
             gridProperties: { frozenRowCount: 1 },
           },
         },
@@ -188,6 +191,36 @@ export async function createColorTabMasterSheet(
     spreadsheetUrl: string;
     properties?: { title?: string };
   };
+
+  // Apply bright vibrant Tidyups header styling & colorful alternating row banding across all 3 tabs
+  try {
+    await applyVibrantSheetTheme(accessToken, data.spreadsheetId, [
+      {
+        sheetId: 101,
+        colCount: 15,
+        headerBg: { red: 0.58, green: 0.2, blue: 0.92 }, // Electric Purple
+        bandA: { red: 0.99, green: 0.97, blue: 1.0 },
+        bandB: { red: 0.95, green: 0.9, blue: 1.0 }, // Bright Lavender
+      },
+      {
+        sheetId: 102,
+        colCount: 8,
+        headerBg: { red: 0.93, green: 0.28, blue: 0.6 }, // Hot Pink
+        bandA: { red: 1.0, green: 0.98, blue: 0.99 },
+        bandB: { red: 0.99, green: 0.9, blue: 0.95 }, // Bright Pink Tint
+      },
+      {
+        sheetId: 103,
+        colCount: 8,
+        headerBg: { red: 0.02, green: 0.71, blue: 0.83 }, // Vibrant Cyan
+        bandA: { red: 0.97, green: 1.0, blue: 1.0 },
+        bandB: { red: 0.89, green: 0.97, blue: 0.99 }, // Bright Aqua Tint
+      },
+    ]);
+  } catch (styleErr) {
+    console.warn('[Sheets Vibrant Theme Warning]', styleErr);
+  }
+
   return {
     id: data.spreadsheetId,
     name: data.properties?.title || title,
@@ -195,12 +228,106 @@ export async function createColorTabMasterSheet(
   };
 }
 
-export async function getSpreadsheetTabNames(
+interface RgbColor {
+  red: number;
+  green: number;
+  blue: number;
+}
+
+async function applyVibrantSheetTheme(
+  accessToken: string,
+  spreadsheetId: string,
+  configs: Array<{
+    sheetId: number;
+    colCount: number;
+    headerBg: RgbColor;
+    bandA: RgbColor;
+    bandB: RgbColor;
+  }>
+): Promise<void> {
+  const requests = configs.flatMap((cfg) => [
+    {
+      repeatCell: {
+        range: {
+          sheetId: cfg.sheetId,
+          startRowIndex: 0,
+          endRowIndex: 1,
+          startColumnIndex: 0,
+          endColumnIndex: cfg.colCount,
+        },
+        cell: {
+          userEnteredFormat: {
+            backgroundColor: cfg.headerBg,
+            horizontalAlignment: 'LEFT',
+            verticalAlignment: 'MIDDLE',
+            textFormat: {
+              foregroundColor: { red: 1, green: 1, blue: 1 },
+              fontSize: 11,
+              bold: true,
+            },
+          },
+        },
+        fields: 'userEnteredFormat(backgroundColor,textFormat,horizontalAlignment,verticalAlignment)',
+      },
+    },
+    {
+      updateDimensionProperties: {
+        range: {
+          sheetId: cfg.sheetId,
+          dimension: 'ROWS',
+          startIndex: 0,
+          endIndex: 1,
+        },
+        properties: { pixelSize: 38 },
+        fields: 'pixelSize',
+      },
+    },
+    {
+      addBanding: {
+        bandedRange: {
+          range: {
+            sheetId: cfg.sheetId,
+            startRowIndex: 0,
+            endRowIndex: 500,
+            startColumnIndex: 0,
+            endColumnIndex: cfg.colCount,
+          },
+          rowProperties: {
+            headerColor: cfg.headerBg,
+            firstBandColor: cfg.bandA,
+            secondBandColor: cfg.bandB,
+          },
+        },
+      },
+    },
+    {
+      autoResizeDimensions: {
+        dimensions: {
+          sheetId: cfg.sheetId,
+          dimension: 'COLUMNS',
+          startIndex: 0,
+          endIndex: cfg.colCount,
+        },
+      },
+    },
+  ]);
+
+  await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}:batchUpdate`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ requests }),
+  });
+}
+
+export async function getSpreadsheetTabs(
   accessToken: string,
   spreadsheetId: string
-): Promise<string[]> {
+): Promise<Array<{ sheetId: number; title: string }>> {
   const res = await fetch(
-    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}?fields=sheets.properties.title`,
+    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}?fields=sheets.properties(sheetId,title)`,
     {
       headers: { Authorization: `Bearer ${accessToken}` },
     }
@@ -209,11 +336,13 @@ export async function getSpreadsheetTabNames(
     throw new Error(`Unable to read spreadsheet metadata (${res.status}).`);
   }
   const data = (await res.json()) as {
-    sheets?: Array<{ properties?: { title?: string } }>;
+    sheets?: Array<{ properties?: { sheetId?: number; title?: string } }>;
   };
   return (data.sheets ?? [])
-    .map((s) => s.properties?.title)
-    .filter((t): t is string => Boolean(t));
+    .filter((s): s is { properties: { sheetId: number; title: string } } =>
+      typeof s.properties?.sheetId === 'number' && Boolean(s.properties?.title)
+    )
+    .map((s) => ({ sheetId: s.properties.sheetId, title: s.properties.title }));
 }
 
 export async function syncOperationsToSheet(
@@ -223,16 +352,19 @@ export async function syncOperationsToSheet(
   contacts: ContactMessageDoc[],
   tickets: SupportTicketDoc[]
 ): Promise<{ updatedCells: number; syncedAtIso: string }> {
-  const tabNames = await getSpreadsheetTabNames(accessToken, spreadsheetId);
-  const bookingsTab = tabNames.find((t) => t.toLowerCase().includes('book')) || tabNames[0];
-  const contactsTab = tabNames.find((t) => t.toLowerCase().includes('contact')) || tabNames[1];
-  const ticketsTab = tabNames.find((t) => t.toLowerCase().includes('support') || t.toLowerCase().includes('ticket')) || tabNames[2];
+  const tabs = await getSpreadsheetTabs(accessToken, spreadsheetId);
+  const bookingsTab = tabs.find((t) => t.title.toLowerCase().includes('book')) || tabs[0];
+  const contactsTab = tabs.find((t) => t.title.toLowerCase().includes('contact')) || tabs[1];
+  const ticketsTab =
+    tabs.find(
+      (t) => t.title.toLowerCase().includes('support') || t.title.toLowerCase().includes('ticket')
+    ) || tabs[2];
 
   const dataRanges: Array<{ range: string; values: Array<Array<string | number>> }> = [];
 
   if (bookingsTab) {
     dataRanges.push({
-      range: `'${bookingsTab}'!A1`,
+      range: `'${bookingsTab.title}'!A1`,
       values: [
         [
           'Confirmation Code',
@@ -248,7 +380,7 @@ export async function syncOperationsToSheet(
           'Property Type',
           'Street Address',
           'Postal Code',
-          'Est. Total (CAD)',
+          'Owner Quote (CAD)',
           'Notes',
         ],
         ...bookings.map((b) => [
@@ -265,7 +397,7 @@ export async function syncOperationsToSheet(
           b.propertyType || '',
           b.streetAddress || '',
           b.postalCode || '',
-          b.estimatedTotalCad ?? '',
+          b.estimatedTotalCad ?? 'Dispatch Quote',
           b.notes || '',
         ]),
       ],
@@ -274,7 +406,7 @@ export async function syncOperationsToSheet(
 
   if (contactsTab) {
     dataRanges.push({
-      range: `'${contactsTab}'!A1`,
+      range: `'${contactsTab.title}'!A1`,
       values: [
         ['Reference ID', 'Status', 'Name', 'Email', 'Phone', 'Area', 'Topic', 'Message'],
         ...contacts.map((c) => [
@@ -293,7 +425,7 @@ export async function syncOperationsToSheet(
 
   if (ticketsTab) {
     dataRanges.push({
-      range: `'${ticketsTab}'!A1`,
+      range: `'${ticketsTab.title}'!A1`,
       values: [
         ['Ticket ID', 'Status', 'Name', 'Email', 'Phone', 'Booking Ref', 'Category', 'Details'],
         ...tickets.map((t) => [
@@ -328,6 +460,86 @@ export async function syncOperationsToSheet(
     const errText = await res.text();
     throw new Error(`Sheets sync failed (${res.status}): ${errText.slice(0, 180)}`);
   }
+
+  // Refresh vibrant header colors & auto-fit columns after syncing rows
+  try {
+    const styleRequests = [
+      bookingsTab
+        ? {
+            repeatCell: {
+              range: {
+                sheetId: bookingsTab.sheetId,
+                startRowIndex: 0,
+                endRowIndex: 1,
+                startColumnIndex: 0,
+                endColumnIndex: 15,
+              },
+              cell: {
+                userEnteredFormat: {
+                  backgroundColor: { red: 0.58, green: 0.2, blue: 0.92 },
+                  textFormat: { foregroundColor: { red: 1, green: 1, blue: 1 }, bold: true, fontSize: 11 },
+                },
+              },
+              fields: 'userEnteredFormat(backgroundColor,textFormat)',
+            },
+          }
+        : null,
+      contactsTab
+        ? {
+            repeatCell: {
+              range: {
+                sheetId: contactsTab.sheetId,
+                startRowIndex: 0,
+                endRowIndex: 1,
+                startColumnIndex: 0,
+                endColumnIndex: 8,
+              },
+              cell: {
+                userEnteredFormat: {
+                  backgroundColor: { red: 0.93, green: 0.28, blue: 0.6 },
+                  textFormat: { foregroundColor: { red: 1, green: 1, blue: 1 }, bold: true, fontSize: 11 },
+                },
+              },
+              fields: 'userEnteredFormat(backgroundColor,textFormat)',
+            },
+          }
+        : null,
+      ticketsTab
+        ? {
+            repeatCell: {
+              range: {
+                sheetId: ticketsTab.sheetId,
+                startRowIndex: 0,
+                endRowIndex: 1,
+                startColumnIndex: 0,
+                endColumnIndex: 8,
+              },
+              cell: {
+                userEnteredFormat: {
+                  backgroundColor: { red: 0.02, green: 0.71, blue: 0.83 },
+                  textFormat: { foregroundColor: { red: 1, green: 1, blue: 1 }, bold: true, fontSize: 11 },
+                },
+              },
+              fields: 'userEnteredFormat(backgroundColor,textFormat)',
+            },
+          }
+        : null,
+    ].filter(Boolean);
+
+    if (styleRequests.length > 0) {
+      await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}:batchUpdate`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ requests: styleRequests }),
+      });
+    }
+  } catch {
+    // Non-fatal styling refresh
+  }
+
   const json = (await res.json()) as { totalUpdatedCells?: number };
   return {
     updatedCells: json.totalUpdatedCells ?? 0,

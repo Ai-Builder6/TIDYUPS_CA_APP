@@ -97,11 +97,11 @@ export function LegalPage({ mode }: LegalPageProps) {
 
       <div className="space-y-6 text-sm sm:text-base text-slate-700 dark:text-purple-100/85 leading-relaxed">
         <section className="space-y-2">
-          <h2 className="font-display text-xl font-bold text-[#1A0B2E] dark:text-white">
-            1. Booking & Arrival Windows
+          <h2 className="font-display text-xl font-bold text-[#1E0A3C] dark:text-white">
+            1. Booking, Custom Quotes &amp; Arrival Windows
           </h2>
           <p>
-            Online booking requests provide transparent estimated CAD totals based on the room count, square footage band, and add-ons selected. Arrival windows allow our crews reasonable flexibility for Edmonton traffic and weather conditions.
+            Online booking requests allow our Edmonton dispatch team to review your room count, square footage band, and selected add-ons and confirm your personalized quote before crew arrival. Arrival windows allow our crews reasonable flexibility for Edmonton traffic and weather conditions.
           </p>
         </section>
 

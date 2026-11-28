@@ -13,7 +13,6 @@ import {
   LogOut,
   Plus,
   RefreshCw,
-  ShieldCheck,
   Sparkles,
   Trash2,
   Upload,
@@ -470,21 +469,24 @@ export function OwnerHubPage({ onNavigate }: OwnerHubPageProps) {
   if (!user || !ownerAuthorized) {
     return (
       <div className="mx-auto max-w-lg px-4 py-16 lg:py-24">
-        <div className="rounded-3xl border border-purple-200 dark:border-purple-800/70 bg-white dark:bg-[#140D26] p-8 sm:p-10 text-center shadow-sm space-y-6">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-50 dark:bg-purple-950/60 text-[#6D28D9] dark:text-[#C4B5FD]">
-            <ShieldCheck className="h-6 w-6" />
-          </div>
-          <div>
-            <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[#6D28D9] dark:text-[#C4B5FD] mb-2">
+        <div className="overflow-hidden rounded-3xl border-2 border-fuchsia-300 dark:border-fuchsia-700 bg-white dark:bg-[#150B2E] shadow-2xl tidyups-glow-card">
+          <div className="bg-gradient-to-r from-[#7C3AED] via-[#C026D3] to-[#EC4899] p-6 text-center text-white">
+            <img
+              src="/assets/aistudio/Tidyups_Cleaning_Logo_2026_25af8d08.jpeg"
+              alt="Tidyups Cleaning Service Inc."
+              className="mx-auto h-16 w-16 rounded-2xl object-contain bg-white p-1 shadow-lg"
+            />
+            <p className="font-mono text-xs font-bold uppercase tracking-widest text-cyan-200 mt-3">
               hub.tidyups.ca · Private Portal
             </p>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#1A0B2E] dark:text-white mb-2">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold mt-1">
               Tidyups Owner Hub
             </h1>
-            <p className="text-sm text-slate-600 dark:text-purple-200/80 leading-relaxed">
-              Sign in with the verified owner Google account ({OWNER_EMAIL}) to manage live bookings, Google Drive & Sheets sync, private AI quotes, and standalone ZIP backups.
-            </p>
           </div>
+          <div className="p-8 text-center space-y-6">
+            <p className="text-sm text-slate-600 dark:text-fuchsia-100/80 leading-relaxed">
+              Sign in with the verified owner Google account ({OWNER_EMAIL}) to manage live bookings, vibrant Google Drive &amp; Sheets sync, private AI quotes, and standalone ZIP backups.
+            </p>
 
           {user && !ownerAuthorized && (
             <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 p-4 text-xs text-amber-900 dark:text-amber-200 space-y-2">
@@ -527,6 +529,7 @@ export function OwnerHubPage({ onNavigate }: OwnerHubPageProps) {
                 </span>
               </div>
             </button>
+          </div>
           </div>
         </div>
       </div>
@@ -575,36 +578,36 @@ export function OwnerHubPage({ onNavigate }: OwnerHubPageProps) {
         </div>
       </div>
 
-      {/* KPI Strip */}
+      {/* Vibrant KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-2xl border border-purple-100 dark:border-purple-900/60 bg-white dark:bg-[#140D26] p-5">
-          <div className="text-xs text-slate-500 dark:text-purple-300/75">Live Bookings</div>
-          <div className="font-display text-3xl font-bold text-[#1A0B2E] dark:text-white tabular-nums mt-1">
+        <div className="rounded-2xl bg-gradient-to-br from-[#7C3AED] to-[#9333EA] p-5 text-white shadow-md">
+          <div className="text-xs font-bold uppercase tracking-wider text-purple-100">Live Bookings</div>
+          <div className="font-display text-3xl font-bold tabular-nums mt-1">
             {bookings.length}
           </div>
         </div>
-        <div className="rounded-2xl border border-purple-100 dark:border-purple-900/60 bg-white dark:bg-[#140D26] p-5">
-          <div className="text-xs text-slate-500 dark:text-purple-300/75">Contact Inquiries</div>
-          <div className="font-display text-3xl font-bold text-[#1A0B2E] dark:text-white tabular-nums mt-1">
+        <div className="rounded-2xl bg-gradient-to-br from-[#EC4899] to-[#D946EF] p-5 text-white shadow-md">
+          <div className="text-xs font-bold uppercase tracking-wider text-pink-100">Contact Inquiries</div>
+          <div className="font-display text-3xl font-bold tabular-nums mt-1">
             {contacts.length}
           </div>
         </div>
-        <div className="rounded-2xl border border-purple-100 dark:border-purple-900/60 bg-white dark:bg-[#140D26] p-5">
-          <div className="text-xs text-slate-500 dark:text-purple-300/75">Open Support Tickets</div>
-          <div className="font-display text-3xl font-bold text-[#EC4899] tabular-nums mt-1">
+        <div className="rounded-2xl bg-gradient-to-br from-[#06B6D4] to-[#2563EB] p-5 text-white shadow-md">
+          <div className="text-xs font-bold uppercase tracking-wider text-cyan-100">Open Support Tickets</div>
+          <div className="font-display text-3xl font-bold tabular-nums mt-1">
             {tickets.filter((t) => t.status !== 'resolved').length}
           </div>
         </div>
-        <div className="rounded-2xl border border-purple-100 dark:border-purple-900/60 bg-white dark:bg-[#140D26] p-5">
-          <div className="text-xs text-slate-500 dark:text-purple-300/75">Quick Links</div>
-          <div className="font-display text-3xl font-bold text-[#6D28D9] dark:text-[#C4B5FD] tabular-nums mt-1">
+        <div className="rounded-2xl bg-gradient-to-br from-[#F59E0B] to-[#EC4899] p-5 text-white shadow-md">
+          <div className="text-xs font-bold uppercase tracking-wider text-amber-100">Quick Links</div>
+          <div className="font-display text-3xl font-bold tabular-nums mt-1">
             {links.length}
           </div>
         </div>
       </div>
 
-      {/* Navigation Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-purple-100 dark:border-purple-900/60 pb-3">
+      {/* Vibrant Navigation Tabs */}
+      <div className="flex flex-wrap gap-2 border-b border-fuchsia-200/70 dark:border-fuchsia-900/60 pb-3">
         {(
           [
             ['operations', 'Live Bookings & Inbox'],
@@ -617,10 +620,10 @@ export function OwnerHubPage({ onNavigate }: OwnerHubPageProps) {
             key={tabId}
             type="button"
             onClick={() => setActiveTab(tabId)}
-            className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors cursor-pointer ${
+            className={`rounded-xl px-4 py-2.5 text-sm font-bold transition-all cursor-pointer ${
               activeTab === tabId
-                ? 'bg-[#6D28D9] text-white'
-                : 'text-slate-600 dark:text-purple-200/80 hover:bg-purple-50 dark:hover:bg-purple-900/40'
+                ? 'tidyups-btn-primary'
+                : 'bg-white dark:bg-[#150B2E] border border-fuchsia-200 dark:border-fuchsia-800 text-slate-700 dark:text-fuchsia-100 hover:border-[#EC4899]'
             }`}
           >
             {label}
@@ -877,8 +880,8 @@ export function OwnerHubPage({ onNavigate }: OwnerHubPageProps) {
                   Google Sheets Sync
                 </h2>
               </div>
-              <p className="text-xs text-slate-600 dark:text-purple-200/80 leading-relaxed">
-                Create or pick a Color-Tab Master Sheet and sync live Firestore Bookings, Contacts, and Support Tickets in one click.
+              <p className="text-xs text-slate-600 dark:text-fuchsia-100/80 leading-relaxed">
+                Create or pick a Bright Color-Themed Master Sheet (electric purple, hot pink &amp; cyan tabs, bold colored headers, and alternating pastel rows) and sync live Firestore Bookings, Contacts, and Support Tickets in one click.
               </p>
               {workspace?.masterSheetName && (
                 <div className="rounded-xl bg-emerald-50/70 dark:bg-[#100920] p-3 text-xs space-y-1">

@@ -23,6 +23,49 @@
   font-variant-numeric: tabular-nums;
 }
 
+.tidyups-gradient-text {
+  background: linear-gradient(95deg, #ec4899 0%, #c026d3 48%, #7c3aed 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.dark .tidyups-gradient-text {
+  background: linear-gradient(95deg, #f472b6 0%, #e879f9 50%, #a78bfa 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.tidyups-btn-primary {
+  background: linear-gradient(100deg, #ec4899 0%, #a855f7 52%, #7c3aed 100%);
+  color: #ffffff;
+  box-shadow: 0 8px 24px -6px rgba(217, 70, 239, 0.45);
+  transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.tidyups-btn-primary:hover {
+  filter: brightness(1.06);
+  box-shadow: 0 12px 28px -6px rgba(236, 72, 153, 0.55);
+}
+
+.dark .tidyups-glow-card {
+  box-shadow: 0 0 0 1px rgba(217, 70, 239, 0.24), 0 14px 36px -14px rgba(168, 85, 247, 0.35);
+}
+
+@keyframes voicePulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(236, 72, 153, 0.65);
+  }
+  60% {
+    box-shadow: 0 0 0 14px rgba(236, 72, 153, 0);
+  }
+}
+
+.voice-pulse {
+  animation: voicePulse 1.6s infinite;
+}
+
 /* Official Google Sign-In Material Button Styling */
 .gsi-material-button {
   -moz-user-select: none;

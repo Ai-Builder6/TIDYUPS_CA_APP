@@ -21,9 +21,9 @@ export function PWAInstallButton() {
             setShowIOSGuide((v) => !v);
           }
         }}
-        className="inline-flex items-center gap-2 rounded-lg border border-purple-200 dark:border-purple-800/70 bg-white dark:bg-[#160F29] px-3 py-1.5 text-xs font-medium text-purple-900 dark:text-purple-100 hover:border-purple-400 dark:hover:border-purple-500 transition-colors cursor-pointer"
+        className="inline-flex items-center gap-2 rounded-xl bg-white/20 hover:bg-white/30 border border-white/30 px-3.5 py-2 text-xs font-bold text-white transition-colors cursor-pointer"
       >
-        <Download className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
+        <Download className="h-3.5 w-3.5 text-cyan-200" />
         Install Tidyups App
       </button>
 

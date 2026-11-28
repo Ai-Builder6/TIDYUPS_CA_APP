@@ -237,7 +237,7 @@ export function ContactPage() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] disabled:opacity-60 px-6 py-3 text-sm font-semibold text-white transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-2xl tidyups-btn-primary disabled:opacity-60 px-6 py-3 text-sm font-bold cursor-pointer"
               >
                 {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
                 Send Message

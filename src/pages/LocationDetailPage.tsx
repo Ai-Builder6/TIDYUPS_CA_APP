@@ -81,25 +81,29 @@ export function LocationDetailPage({ location, onNavigate }: LocationDetailPageP
         </div>
 
         <div className="lg:col-span-5 space-y-6">
-          <div className="rounded-2xl border border-purple-200 dark:border-purple-800/70 bg-white dark:bg-[#140D26] p-6 space-y-4 shadow-sm">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#6D28D9] dark:text-[#C4B5FD]">
-              <Clock className="h-4 w-4" />
-              Dispatch from HQ: {location.driveTimeFromHq}
+          <div className="overflow-hidden rounded-3xl border-2 border-fuchsia-300 dark:border-fuchsia-700 bg-white dark:bg-[#150B2E] shadow-xl tidyups-glow-card">
+            <div className="bg-gradient-to-r from-[#7C3AED] via-[#C026D3] to-[#EC4899] p-5 text-white">
+              <div className="flex items-center gap-2 text-xs font-bold text-cyan-200">
+                <Clock className="h-4 w-4" />
+                Dispatch from HQ: {location.driveTimeFromHq}
+              </div>
+              <h2 className="font-display text-2xl font-bold mt-1">
+                Book a {location.city} Crew
+              </h2>
             </div>
-            <h2 className="font-display text-2xl font-bold text-[#1A0B2E] dark:text-white">
-              Book a {location.city} Crew
-            </h2>
-            <p className="text-sm text-slate-600 dark:text-purple-200/80">
-              Most requested in {location.city}: {location.popularServices.join(', ')}.
-            </p>
-            <button
-              type="button"
-              onClick={() => onNavigate(`/booking?area=${encodeURIComponent(location.city)}`)}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] px-5 py-3.5 text-sm font-semibold text-white transition-colors cursor-pointer"
-            >
-              Start {location.city} Booking
-              <ArrowRight className="h-4 w-4" />
-            </button>
+            <div className="p-6 space-y-4">
+              <p className="text-sm text-slate-600 dark:text-fuchsia-100/80">
+                Most requested in {location.city}: {location.popularServices.join(', ')}.
+              </p>
+              <button
+                type="button"
+                onClick={() => onNavigate(`/booking?area=${encodeURIComponent(location.city)}`)}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-2xl tidyups-btn-primary px-5 py-3.5 text-sm font-bold cursor-pointer"
+              >
+                Start {location.city} Booking
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
           </div>
 
           <ServiceAreaMap onNavigate={onNavigate} focusLocation={location} />

@@ -6,7 +6,6 @@ export interface ServiceItem {
   name: string;
   shortName: string;
   category: 'Residential' | 'Move & Turnover' | 'Commercial' | 'Specialty';
-  startingPriceCad: number;
   estimatedDuration: string;
   image: string;
   tagline: string;
@@ -38,7 +37,7 @@ export interface RedirectRule {
 export interface BookingAddOn {
   id: string;
   label: string;
-  priceCad: number;
+  tag: string;
   detail: string;
 }
 
@@ -70,14 +69,13 @@ export const SERVICES: ServiceItem[] = [
     name: 'Home Cleaning Services',
     shortName: 'Home Cleaning',
     category: 'Residential',
-    startingPriceCad: 159,
     estimatedDuration: '2 – 3.5 hrs',
     image: IMG_HERO,
     tagline: 'Consistent weekly, bi-weekly, or one-time upkeep for busy Edmonton households.',
     description:
       'Keep your kitchen, bathrooms, bedrooms, and living areas effortlessly fresh every week. Our background-checked Edmonton crews use HEPA vacuums and plant-based, pet-safe solutions with a transparent room-by-room checklist.',
     highlights: [
-      '10% savings on bi-weekly & 15% savings on weekly plans',
+      'Flexible weekly, bi-weekly, or monthly recurring schedules',
       'Eco-friendly, biodegradable & pet-safe supplies included',
       'Same dedicated crew assigned whenever possible',
       'Backed by our 24-hour Tidyups Satisfaction Guarantee',
@@ -125,7 +123,6 @@ export const SERVICES: ServiceItem[] = [
     name: 'Deep Cleaning Services',
     shortName: 'Deep Cleaning',
     category: 'Residential',
-    startingPriceCad: 249,
     estimatedDuration: '3.5 – 6 hrs',
     image: IMG_KITCHEN,
     tagline: 'Top-to-bottom intensive detailing that resets baseboards, grout, vents, and built-up grease.',
@@ -175,7 +172,6 @@ export const SERVICES: ServiceItem[] = [
     name: 'Move Out Cleaning',
     shortName: 'Move-Out Cleaning',
     category: 'Move & Turnover',
-    startingPriceCad: 299,
     estimatedDuration: '4 – 7 hrs',
     image: IMG_MOVEOUT,
     tagline: 'Landlord & real-estate inspection-ready move-out cleaning across Greater Edmonton.',
@@ -223,7 +219,6 @@ export const SERVICES: ServiceItem[] = [
     name: 'Move In Cleaning',
     shortName: 'Move-In Cleaning',
     category: 'Move & Turnover',
-    startingPriceCad: 289,
     estimatedDuration: '3.5 – 6 hrs',
     image: IMG_MOVEOUT,
     tagline: 'Sanitize every shelf, bathroom, and floor before your furniture arrives.',
@@ -263,7 +258,6 @@ export const SERVICES: ServiceItem[] = [
     name: 'Commercial & Office Cleaning',
     shortName: 'Commercial & Office',
     category: 'Commercial',
-    startingPriceCad: 195,
     estimatedDuration: '2 – 5 hrs',
     image: IMG_OFFICE,
     tagline: 'Dependable after-hours and weekend janitorial care for Edmonton offices, clinics, and showrooms.',
@@ -303,7 +297,6 @@ export const SERVICES: ServiceItem[] = [
     name: 'Post-Construction Cleaning',
     shortName: 'Post-Construction',
     category: 'Commercial',
-    startingPriceCad: 349,
     estimatedDuration: '5 – 8 hrs',
     image: IMG_MOVEOUT,
     tagline: 'Fine drywall dust removal, sticker cleanup, and handover shine for Edmonton builders and renovations.',
@@ -343,7 +336,6 @@ export const SERVICES: ServiceItem[] = [
     name: 'Airbnb & Short-Term Rental Turnover',
     shortName: 'Airbnb Turnover',
     category: 'Move & Turnover',
-    startingPriceCad: 149,
     estimatedDuration: '1.5 – 3 hrs',
     image: IMG_HERO,
     tagline: 'Hotel-grade 5-star turnovers, linen resets, and photo verification between guest stays.',
@@ -376,15 +368,14 @@ export const SERVICES: ServiceItem[] = [
     name: 'Condo & Apartment Cleaning',
     shortName: 'Condo & Apartment',
     category: 'Residential',
-    startingPriceCad: 145,
     estimatedDuration: '1.5 – 3 hrs',
     image: IMG_HERO,
     tagline: 'Tailored urban cleaning for downtown Edmonton, Oliver, Ice District, and Garneau condos.',
     description:
-      'Designed specifically for condo living: quiet compact HEPA gear, concierge key pickup, balcony-door glass polishing, and efficient pricing for 1–3 bedroom suites.',
+      'Designed specifically for condo living: quiet compact HEPA gear, concierge key pickup, balcony-door glass polishing, and tailored checklists for 1–3 bedroom suites.',
     highlights: [
       'Concierge, fob, and parkade access handled smoothly',
-      'Ideal flat-rate packages for studios, 1-bed, and 2-bed condos',
+      'Tailored checklists for studios, 1-bed, and 2-bed condos',
       'Low-odour eco formulations suited for multi-unit ventilation',
     ],
     checklist: [
@@ -409,7 +400,6 @@ export const SERVICES: ServiceItem[] = [
     name: 'Spring Cleaning',
     shortName: 'Spring Cleaning',
     category: 'Residential',
-    startingPriceCad: 259,
     estimatedDuration: '4 – 6 hrs',
     image: IMG_KITCHEN,
     tagline: 'Clear out Alberta winter dust, salt buildup, and dull surfaces with a complete seasonal reset.',
@@ -442,7 +432,6 @@ export const SERVICES: ServiceItem[] = [
     name: 'Eco-Friendly Green Cleaning',
     shortName: 'Eco-Friendly Cleaning',
     category: 'Specialty',
-    startingPriceCad: 169,
     estimatedDuration: '2.5 – 4 hrs',
     image: IMG_KITCHEN,
     tagline: '100% plant-derived, fragrance-free & biodegradable home cleaning for sensitive households.',
@@ -475,7 +464,6 @@ export const SERVICES: ServiceItem[] = [
     name: 'Post-Event & Party Cleaning',
     shortName: 'Post-Event Cleaning',
     category: 'Specialty',
-    startingPriceCad: 189,
     estimatedDuration: '2.5 – 4.5 hrs',
     image: IMG_HERO,
     tagline: 'Host effortlessly—let our crew restore your home or venue the morning after.',
@@ -508,7 +496,6 @@ export const SERVICES: ServiceItem[] = [
     name: 'Real Estate & Open House Cleaning',
     shortName: 'Real Estate Staging',
     category: 'Move & Turnover',
-    startingPriceCad: 239,
     estimatedDuration: '3 – 5 hrs',
     image: IMG_MOVEOUT,
     tagline: 'Camera-ready listing prep for Edmonton realtors and home sellers before photos and showings.',
@@ -517,7 +504,7 @@ export const SERVICES: ServiceItem[] = [
     highlights: [
       'Streak-free mirrors, patio doors, and high-gloss kitchen finishes',
       'Fast scheduling aligned with MLS photography appointments',
-      'Preferred rates for Edmonton real estate teams',
+      'Priority scheduling for Edmonton real estate teams',
     ],
     checklist: [
       {
@@ -541,7 +528,6 @@ export const SERVICES: ServiceItem[] = [
     name: 'Sanitizing & Disinfecting',
     shortName: 'Sanitizing & Disinfecting',
     category: 'Specialty',
-    startingPriceCad: 179,
     estimatedDuration: '2 – 3.5 hrs',
     image: IMG_OFFICE,
     tagline: 'Targeted high-touch surface sanitization for homes, daycares, and offices.',
@@ -573,7 +559,6 @@ export const SERVICES: ServiceItem[] = [
     name: 'Kitchen & Appliance Detailing',
     shortName: 'Appliance Detailing',
     category: 'Specialty',
-    startingPriceCad: 149,
     estimatedDuration: '2 – 3 hrs',
     image: IMG_KITCHEN,
     tagline: 'Baked-on oven carbon, fridge shelves, range hoods, and cabinetry restored to like-new.',
@@ -606,7 +591,6 @@ export const SERVICES: ServiceItem[] = [
     name: 'Carpet & Upholstery Care',
     shortName: 'Carpet & Upholstery',
     category: 'Specialty',
-    startingPriceCad: 165,
     estimatedDuration: '2 – 3.5 hrs',
     image: IMG_HERO,
     tagline: 'Deep HEPA pet-hair extraction, traffic-lane refresh, and spot care for carpets and sofas.',
@@ -639,7 +623,6 @@ export const SERVICES: ServiceItem[] = [
     name: 'Senior & Assisted Home Cleaning',
     shortName: 'Senior Home Care',
     category: 'Residential',
-    startingPriceCad: 149,
     estimatedDuration: '2 – 3 hrs',
     image: IMG_HERO,
     tagline: 'Gentle, patient, and trustworthy home upkeep for Edmonton seniors living independently.',
@@ -670,15 +653,15 @@ export const SERVICES: ServiceItem[] = [
 ];
 
 export const BOOKING_ADD_ONS: BookingAddOn[] = [
-  { id: 'inside-oven', label: 'Inside Oven Deep Clean', priceCad: 45, detail: 'Racks, door glass & baked-on residue' },
-  { id: 'inside-fridge', label: 'Inside Fridge & Freezer', priceCad: 40, detail: 'Shelves, crisper bins & seals' },
-  { id: 'inside-cabinets', label: 'Inside Kitchen Cabinets', priceCad: 50, detail: 'Empty shelves & drawers wiped' },
-  { id: 'interior-windows', label: 'Interior Windows & Sills', priceCad: 55, detail: 'Accessible interior glass & tracks' },
-  { id: 'baseboards', label: 'Hand-Wipe All Baseboards', priceCad: 35, detail: 'Detailed trim & door frames' },
-  { id: 'pet-hair', label: 'Heavy Pet-Hair Extraction', priceCad: 35, detail: 'Extra HEPA pass on upholstery & stairs' },
-  { id: 'laundry-linens', label: 'Fresh Bed Linens & 1 Load', priceCad: 30, detail: 'Strip, remake & fold up to 2 beds' },
-  { id: 'disinfecting', label: 'High-Touch Disinfection', priceCad: 30, detail: 'Health Canada DIN botanical mist' },
-  { id: 'eco-fragrance-free', label: '100% Fragrance-Free Eco Kit', priceCad: 0, detail: 'Complimentary allergy-safe option' },
+  { id: 'inside-oven', label: 'Inside Oven Deep Clean', tag: 'Popular', detail: 'Racks, door glass & baked-on residue' },
+  { id: 'inside-fridge', label: 'Inside Fridge & Freezer', tag: 'Kitchen', detail: 'Shelves, crisper bins & seals' },
+  { id: 'inside-cabinets', label: 'Inside Kitchen Cabinets', tag: 'Move Detail', detail: 'Empty shelves & drawers wiped' },
+  { id: 'interior-windows', label: 'Interior Windows & Sills', tag: 'Bright Shine', detail: 'Accessible interior glass & tracks' },
+  { id: 'baseboards', label: 'Hand-Wipe All Baseboards', tag: 'Deep Trim', detail: 'Detailed trim & door frames' },
+  { id: 'pet-hair', label: 'Heavy Pet-Hair Extraction', tag: 'Pet Homes', detail: 'Extra HEPA pass on upholstery & stairs' },
+  { id: 'laundry-linens', label: 'Fresh Bed Linens & 1 Load', tag: 'Bedroom', detail: 'Strip, remake & fold up to 2 beds' },
+  { id: 'disinfecting', label: 'High-Touch Disinfection', tag: 'Sanitize', detail: 'Health Canada DIN botanical mist' },
+  { id: 'eco-fragrance-free', label: '100% Fragrance-Free Eco Kit', tag: 'Complimentary', detail: 'Allergy-safe botanical cleaning option' },
 ];
 
 export const BLOG_POSTS: BlogPost[] = [
@@ -968,7 +951,7 @@ export function getRouteSeoMeta(
   if (matchedService) {
     return {
       title: `${matchedService.name} in Edmonton | ${profile.brandName}`,
-      description: `${matchedService.tagline} Starting from $${matchedService.startingPriceCad} CAD. Book online with Greater Edmonton’s 4.8-star eco-friendly team.`,
+      description: `${matchedService.tagline} Request your tailored quote online with Greater Edmonton’s 4.8-star eco-friendly team.`,
       canonicalPath: matchedService.slug,
       ogType: 'website',
     };

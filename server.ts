@@ -977,9 +977,13 @@ Also return:
           const relPath = zipPrefix ? `${zipPrefix}/${entry.name}` : entry.name;
           if (entry.isDirectory()) {
             if (excludedDirs.has(entry.name)) continue;
-            if (relPath === 'public/assets/aistudio') continue;
             appendDir(fullPath, relPath);
           } else if (entry.isFile()) {
+            if (relPath.startsWith('public/assets/aistudio/')) {
+              if (!/\.(png|jpe?g|webp|ico)$/i.test(entry.name)) {
+                continue;
+              }
+            }
             if (
               excludedFiles.has(entry.name) ||
               (entry.name.startsWith('.env.') && entry.name !== '.env.example') ||

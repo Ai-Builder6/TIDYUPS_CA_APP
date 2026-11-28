@@ -110,7 +110,14 @@ export default function App() {
       return <HomePage onNavigate={navigate} />;
     }
     if (effectivePath === '/booking') {
-      return <BookingPage onNavigate={navigate} initialQuery={locationState.search} />;
+      return (
+        <BookingPage
+          onNavigate={navigate}
+          initialQuery={locationState.search}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+        />
+      );
     }
     if (effectivePath === '/services') {
       return <ServicesPage onNavigate={navigate} />;

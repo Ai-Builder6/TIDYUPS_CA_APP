@@ -32,9 +32,9 @@ export function ServiceAreaMap({ onNavigate, focusLocation }: ServiceAreaMapProp
     : { lat: 53.505, lng: -113.52 };
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#140D26] shadow-sm">
+    <div className="overflow-hidden rounded-2xl border-2 border-fuchsia-200/80 dark:border-fuchsia-800/60 bg-white dark:bg-[#160C2E] shadow-md tidyups-glow-card">
       <div className="h-[380px] sm:h-[420px] w-full relative">
-        <APIProvider apiKey={apiKey}>
+        <APIProvider apiKey={apiKey} region="CA" language="en">
           <GoogleMap
             mapId="DEMO_MAP_ID"
             defaultCenter={center}
@@ -54,10 +54,10 @@ export function ServiceAreaMap({ onNavigate, focusLocation }: ServiceAreaMapProp
                   onClick={() => setSelected(loc)}
                 >
                   <Pin
-                    background={isSelected ? '#EC4899' : '#6D28D9'}
+                    background={isSelected ? '#EC4899' : '#9333EA'}
                     glyphColor="#FFFFFF"
                     borderColor="#FFFFFF"
-                    scale={isSelected ? 1.15 : 0.95}
+                    scale={isSelected ? 1.2 : 0.95}
                   />
                 </AdvancedMarker>
               );
@@ -66,24 +66,24 @@ export function ServiceAreaMap({ onNavigate, focusLocation }: ServiceAreaMapProp
         </APIProvider>
       </div>
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-purple-100 dark:border-purple-900/60 bg-[#FDFBFF] dark:bg-[#120B24] px-5 py-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-fuchsia-100 dark:border-fuchsia-900/60 bg-gradient-to-r from-fuchsia-50/70 via-white to-purple-50/70 dark:from-[#1A0D38] dark:via-[#140A2B] dark:to-[#240B3B] px-5 py-4">
         <div className="min-w-0">
-          <div className="flex items-center gap-2 text-xs font-medium text-purple-700 dark:text-purple-300">
+          <div className="flex items-center gap-2 text-xs font-bold text-[#9333EA] dark:text-[#F472B6]">
             <span>{selected.region}</span>
             <span>·</span>
             <span className="font-mono">{selected.postalPrefixes.slice(0, 3).join(', ')}</span>
           </div>
-          <h3 className="font-display text-lg font-semibold text-[#1A0B2E] dark:text-white">
+          <h3 className="font-display text-lg font-bold text-[#1E0A3C] dark:text-white">
             {selected.city}, AB
           </h3>
-          <p className="text-sm text-slate-600 dark:text-purple-200/80 line-clamp-1">
+          <p className="text-sm text-slate-600 dark:text-fuchsia-100/80 line-clamp-1">
             {selected.tagline}
           </p>
         </div>
         <button
           type="button"
           onClick={() => onNavigate(selected.slug)}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] px-4 py-2 text-sm font-semibold text-white transition-colors cursor-pointer"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl tidyups-btn-primary px-4 py-2 text-sm font-bold cursor-pointer"
         >
           View {selected.city}
           <ArrowUpRight className="h-4 w-4" />
