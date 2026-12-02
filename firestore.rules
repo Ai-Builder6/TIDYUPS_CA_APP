@@ -41,6 +41,10 @@ service cloud.firestore {
       return val is string && val.size() >= 5 && val.size() <= 160 && val.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
     }
 
+    function isValidOptionalEmail(data, key) {
+      return !(key in data) || (data[key] is string && (data[key].size() == 0 || isValidEmail(data[key])));
+    }
+
     function isValidOptionalString(data, key, maxLen) {
       return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
     }
@@ -60,7 +64,7 @@ service cloud.firestore {
     // ===============================================================
     function isValidBooking(data) {
       return data.keys().hasAll([
-          'confirmationCode', 'fullName', 'email', 'phone', 'area', 'service', 'status', 'createdAt'
+          'confirmationCode', 'area', 'service', 'status', 'createdAt'
         ]) &&
         data.keys().hasOnly([
           'confirmationCode', 'fullName', 'email', 'phone', 'area', 'service',
@@ -70,9 +74,9 @@ service cloud.firestore {
           'createdAt', 'updatedAt'
         ]) &&
         data.confirmationCode is string && data.confirmationCode.size() >= 4 && data.confirmationCode.size() <= 32 && data.confirmationCode.matches('^[A-Z0-9\\-]+$') &&
-        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
-        isValidEmail(data.email) &&
-        data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 40 &&
+        isValidOptionalString(data, 'fullName', 120) &&
+        isValidOptionalEmail(data, 'email') &&
+        isValidOptionalString(data, 'phone', 40) &&
         data.area is string && data.area.size() >= 2 && data.area.size() <= 80 &&
         data['service'] is string && data['service'].size() >= 2 && data['service'].size() <= 120 &&
         isValidOptionalString(data, 'preferredDate', 40) &&
@@ -91,6 +95,55 @@ service cloud.firestore {
         data.status in ['new', 'confirmed', 'completed', 'cancelled'] &&
         data.createdAt is timestamp &&
         (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidBookingFormSettings(data) {
+      return data.keys().hasAll([
+          'fullNameRequired',
+          'phoneVisible', 'phoneRequired',
+          'emailVisible', 'emailRequired',
+          'streetAddressVisible', 'streetAddressRequired',
+          'postalCodeVisible', 'postalCodeRequired',
+          'preferredDateVisible', 'preferredDateRequired',
+          'arrivalWindowVisible', 'arrivalWindowRequired',
+          'entryMethodVisible', 'entryMethodRequired',
+          'notesVisible', 'notesRequired',
+          'propertyDetailsVisible', 'addOnsVisible',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'fullNameRequired',
+          'phoneVisible', 'phoneRequired',
+          'emailVisible', 'emailRequired',
+          'streetAddressVisible', 'streetAddressRequired',
+          'postalCodeVisible', 'postalCodeRequired',
+          'preferredDateVisible', 'preferredDateRequired',
+          'arrivalWindowVisible', 'arrivalWindowRequired',
+          'entryMethodVisible', 'entryMethodRequired',
+          'notesVisible', 'notesRequired',
+          'propertyDetailsVisible', 'addOnsVisible',
+          'updatedAt'
+        ]) &&
+        data.fullNameRequired is bool &&
+        data.phoneVisible is bool &&
+        data.phoneRequired is bool &&
+        data.emailVisible is bool &&
+        data.emailRequired is bool &&
+        data.streetAddressVisible is bool &&
+        data.streetAddressRequired is bool &&
+        data.postalCodeVisible is bool &&
+        data.postalCodeRequired is bool &&
+        data.preferredDateVisible is bool &&
+        data.preferredDateRequired is bool &&
+        data.arrivalWindowVisible is bool &&
+        data.arrivalWindowRequired is bool &&
+        data.entryMethodVisible is bool &&
+        data.entryMethodRequired is bool &&
+        data.notesVisible is bool &&
+        data.notesRequired is bool &&
+        data.propertyDetailsVisible is bool &&
+        data.addOnsVisible is bool &&
+        data.updatedAt is timestamp;
     }
 
     function isValidContactMessage(data) {
@@ -202,6 +255,35 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt']);
       allow delete: if isValidId(bookingId) && isAdmin();
+    }
+
+    match /app_settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'booking_form';
+      allow list: if isAdmin();
+      allow create: if isValidId(settingId) &&
+        settingId == 'booking_form' &&
+        isValidBookingFormSettings(incoming()) &&
+        isAdmin() &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId) &&
+        settingId == 'booking_form' &&
+        isValidBookingFormSettings(incoming()) &&
+        isAdmin() &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullNameRequired',
+          'phoneVisible', 'phoneRequired',
+          'emailVisible', 'emailRequired',
+          'streetAddressVisible', 'streetAddressRequired',
+          'postalCodeVisible', 'postalCodeRequired',
+          'preferredDateVisible', 'preferredDateRequired',
+          'arrivalWindowVisible', 'arrivalWindowRequired',
+          'entryMethodVisible', 'entryMethodRequired',
+          'notesVisible', 'notesRequired',
+          'propertyDetailsVisible', 'addOnsVisible',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(settingId) && isAdmin();
     }
 
     match /contact_messages/{messageId} {

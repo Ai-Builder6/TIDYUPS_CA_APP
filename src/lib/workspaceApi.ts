@@ -386,9 +386,9 @@ export async function syncOperationsToSheet(
         ...bookings.map((b) => [
           b.confirmationCode,
           b.status,
-          b.fullName,
-          b.email,
-          b.phone,
+          b.fullName || '',
+          b.email || '',
+          b.phone || '',
           b.service,
           b.area,
           b.preferredDate || '',

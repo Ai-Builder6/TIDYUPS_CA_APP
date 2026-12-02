@@ -23,7 +23,12 @@ import {
 import { BOOKING_ADD_ONS, BUSINESS_INFO, SERVICES } from '../data/siteData';
 import { LOCATIONS } from '../data/locationsData';
 import { AddressAutocompleteInput } from '../components/AddressAutocompleteInput';
-import { saveBookingToFirestore } from '../lib/firebase';
+import {
+  DEFAULT_BOOKING_FORM_SETTINGS,
+  saveBookingToFirestore,
+  subscribeBookingFormSettings,
+  type BookingFormSettings,
+} from '../lib/firebase';
 
 interface BookingPageProps {
   onNavigate: (path: string) => void;
@@ -136,6 +141,16 @@ export function BookingPage({
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [notes, setNotes] = useState('');
+  const [formSettings, setFormSettings] = useState<BookingFormSettings>(
+    DEFAULT_BOOKING_FORM_SETTINGS
+  );
+
+  useEffect(() => {
+    const unsub = subscribeBookingFormSettings((nextSettings) => {
+      setFormSettings(nextSettings);
+    });
+    return () => unsub();
+  }, []);
 
   // Voice & natural-language assistant state
   const [voiceInput, setVoiceInput] = useState('');
@@ -318,27 +333,45 @@ export function BookingPage({
     const freqLabel = FREQUENCIES.find((f) => f.id === frequency)?.label ?? 'One-Time';
 
     try {
+      const effectiveEmail = formSettings.emailVisible ? email.trim() : '';
+      const effectivePhone = formSettings.phoneVisible ? phone.trim() : '';
+      const effectiveStreet = formSettings.streetAddressVisible ? streetAddress.trim() : '';
+      const effectivePostal = formSettings.postalCodeVisible ? postalCode.trim().toUpperCase() : '';
+      const effectiveDate = formSettings.preferredDateVisible ? preferredDate : '';
+      const effectiveWindow = formSettings.arrivalWindowVisible ? arrivalWindow : '';
+      const effectiveEntry = formSettings.entryMethodVisible ? entryMethod : '';
+      const effectiveNotes = formSettings.notesVisible ? notes.trim() : '';
+
       const res = await fetch('/api/booking', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          fullName,
-          email,
-          phone,
+          fullName: fullName.trim(),
+          email: effectiveEmail,
+          phone: effectivePhone,
           area,
           service,
-          preferredDate,
-          arrivalWindow,
+          preferredDate: effectiveDate,
+          arrivalWindow: effectiveWindow,
           frequency: freqLabel,
-          propertyType,
-          bedrooms,
-          bathrooms,
-          sqftBand,
-          streetAddress,
-          postalCode,
-          entryMethod,
-          addOns: selectedAddOnLabels,
-          notes,
+          propertyType: formSettings.propertyDetailsVisible ? propertyType : undefined,
+          bedrooms: formSettings.propertyDetailsVisible ? bedrooms : undefined,
+          bathrooms: formSettings.propertyDetailsVisible ? bathrooms : undefined,
+          sqftBand: formSettings.propertyDetailsVisible ? sqftBand : undefined,
+          streetAddress: effectiveStreet,
+          postalCode: effectivePostal,
+          entryMethod: effectiveEntry,
+          addOns: formSettings.addOnsVisible ? selectedAddOnLabels : [],
+          notes: effectiveNotes,
+          requiredFields: {
+            fullName: formSettings.fullNameRequired,
+            phone: formSettings.phoneVisible && formSettings.phoneRequired,
+            email: formSettings.emailVisible && formSettings.emailRequired,
+            streetAddress: formSettings.streetAddressVisible && formSettings.streetAddressRequired,
+            postalCode: formSettings.postalCodeVisible && formSettings.postalCodeRequired,
+            preferredDate: formSettings.preferredDateVisible && formSettings.preferredDateRequired,
+            notes: formSettings.notesVisible && formSettings.notesRequired,
+          },
         }),
       });
       const data = await res.json();
@@ -350,23 +383,23 @@ export function BookingPage({
       try {
         await saveBookingToFirestore({
           confirmationCode: data.confirmationCode,
-          fullName,
-          email,
-          phone,
+          fullName: fullName.trim(),
+          email: effectiveEmail,
+          phone: effectivePhone,
           area,
           service,
-          preferredDate,
-          arrivalWindow,
+          preferredDate: effectiveDate,
+          arrivalWindow: effectiveWindow,
           frequency: freqLabel,
-          propertyType,
-          bedrooms,
-          bathrooms,
-          sqftBand,
-          streetAddress,
-          postalCode,
-          entryMethod,
-          addOns: selectedAddOnLabels,
-          notes,
+          propertyType: formSettings.propertyDetailsVisible ? propertyType : undefined,
+          bedrooms: formSettings.propertyDetailsVisible ? bedrooms : undefined,
+          bathrooms: formSettings.propertyDetailsVisible ? bathrooms : undefined,
+          sqftBand: formSettings.propertyDetailsVisible ? sqftBand : undefined,
+          streetAddress: effectiveStreet,
+          postalCode: effectivePostal,
+          entryMethod: effectiveEntry,
+          addOns: formSettings.addOnsVisible ? selectedAddOnLabels : [],
+          notes: effectiveNotes,
         });
       } catch (fsErr) {
         console.warn('[Booking Firestore Sync Warning]', fsErr);
@@ -689,194 +722,198 @@ export function BookingPage({
             </section>
 
             {/* Step 2: Home & Property Details (Interactive Steppers) */}
-            <section className="overflow-hidden rounded-3xl border-2 border-pink-200 dark:border-pink-700/60 bg-white dark:bg-[#150B2E] shadow-sm tidyups-glow-card">
-              <div className="h-1.5 bg-gradient-to-r from-[#EC4899] to-[#F43F5E]" />
-              <div className="p-6 sm:p-7 space-y-5">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#EC4899] to-[#F43F5E] text-sm font-bold text-white shadow-sm">
-                    2
-                  </span>
+            {formSettings.propertyDetailsVisible && (
+              <section className="overflow-hidden rounded-3xl border-2 border-pink-200 dark:border-pink-700/60 bg-white dark:bg-[#150B2E] shadow-sm tidyups-glow-card">
+                <div className="h-1.5 bg-gradient-to-r from-[#EC4899] to-[#F43F5E]" />
+                <div className="p-6 sm:p-7 space-y-5">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#EC4899] to-[#F43F5E] text-sm font-bold text-white shadow-sm">
+                      2
+                    </span>
+                    <div>
+                      <h2 className="font-display text-xl font-bold text-[#1E0A3C] dark:text-white">
+                        Tell Us About Your Space
+                      </h2>
+                      <p className="text-xs text-slate-500 dark:text-fuchsia-200/75">
+                        Tap to match your home layout so we dispatch the right crew size
+                      </p>
+                    </div>
+                  </div>
+
                   <div>
-                    <h2 className="font-display text-xl font-bold text-[#1E0A3C] dark:text-white">
-                      Tell Us About Your Space
-                    </h2>
-                    <p className="text-xs text-slate-500 dark:text-fuchsia-200/75">
-                      Tap to match your home layout so we dispatch the right crew size
-                    </p>
+                    <span className="block text-xs font-bold uppercase tracking-wider text-[#EC4899] mb-2">
+                      Property Type
+                    </span>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      {PROPERTY_TYPES.map((pt) => {
+                        const active = propertyType === pt;
+                        return (
+                          <button
+                            key={pt}
+                            type="button"
+                            onClick={() => setPropertyType(pt)}
+                            className={`flex items-center gap-2 rounded-xl border-2 px-3 py-2.5 text-xs font-bold transition-all cursor-pointer ${
+                              active
+                                ? 'border-[#EC4899] bg-pink-50 dark:bg-pink-950/60 text-[#BE185D] dark:text-[#F9A8D4]'
+                                : 'border-fuchsia-100 dark:border-fuchsia-900/70 bg-white dark:bg-[#1B0E38] text-slate-700 dark:text-fuchsia-100 hover:border-pink-300'
+                            }`}
+                          >
+                            <Home className="h-3.5 w-3.5 shrink-0 text-[#EC4899]" />
+                            <span className="truncate">{pt}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    {/* Bedrooms Tactile Stepper */}
+                    <div className="rounded-2xl border-2 border-fuchsia-100 dark:border-fuchsia-900/70 bg-fuchsia-50/40 dark:bg-[#1B0E38] p-4">
+                      <span className="block text-xs font-bold text-slate-600 dark:text-fuchsia-200 mb-2">
+                        Bedrooms / Offices
+                      </span>
+                      <div className="flex items-center justify-between">
+                        <button
+                          type="button"
+                          onClick={() => setBedrooms((b) => Math.max(0, b - 1))}
+                          className="flex h-9 w-9 items-center justify-center rounded-xl bg-white dark:bg-[#2A1654] border border-fuchsia-200 dark:border-fuchsia-700 text-[#9333EA] dark:text-[#F472B6] hover:bg-fuchsia-100 cursor-pointer"
+                          aria-label="Decrease bedrooms"
+                        >
+                          <Minus className="h-4 w-4" />
+                        </button>
+                        <span className="font-display text-2xl font-bold text-[#1E0A3C] dark:text-white tabular-nums">
+                          {bedrooms}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setBedrooms((b) => Math.min(12, b + 1))}
+                          className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#EC4899] to-[#9333EA] text-white shadow-sm cursor-pointer"
+                          aria-label="Increase bedrooms"
+                        >
+                          <Plus className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Bathrooms Tactile Stepper */}
+                    <div className="rounded-2xl border-2 border-fuchsia-100 dark:border-fuchsia-900/70 bg-fuchsia-50/40 dark:bg-[#1B0E38] p-4">
+                      <span className="block text-xs font-bold text-slate-600 dark:text-fuchsia-200 mb-2">
+                        Bathrooms
+                      </span>
+                      <div className="flex items-center justify-between">
+                        <button
+                          type="button"
+                          onClick={() => setBathrooms((b) => Math.max(0.5, b - 0.5))}
+                          className="flex h-9 w-9 items-center justify-center rounded-xl bg-white dark:bg-[#2A1654] border border-fuchsia-200 dark:border-fuchsia-700 text-[#9333EA] dark:text-[#F472B6] hover:bg-fuchsia-100 cursor-pointer"
+                          aria-label="Decrease bathrooms"
+                        >
+                          <Minus className="h-4 w-4" />
+                        </button>
+                        <span className="font-display text-2xl font-bold text-[#1E0A3C] dark:text-white tabular-nums">
+                          {bathrooms}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setBathrooms((b) => Math.min(10, b + 0.5))}
+                          className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#EC4899] to-[#9333EA] text-white shadow-sm cursor-pointer"
+                          aria-label="Increase bathrooms"
+                        >
+                          <Plus className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Approx Size */}
+                    <div className="rounded-2xl border-2 border-fuchsia-100 dark:border-fuchsia-900/70 bg-fuchsia-50/40 dark:bg-[#1B0E38] p-4 flex flex-col justify-between">
+                      <label
+                        htmlFor="booking-sqft"
+                        className="block text-xs font-bold text-slate-600 dark:text-fuchsia-200 mb-2"
+                      >
+                        Approximate Size
+                      </label>
+                      <select
+                        id="booking-sqft"
+                        value={sqftBand}
+                        onChange={(e) => setSqftBand(e.target.value)}
+                        className="w-full rounded-xl border border-fuchsia-200 dark:border-fuchsia-700 bg-white dark:bg-[#150B2E] px-3 py-2 text-sm font-semibold text-[#1E0A3C] dark:text-white"
+                      >
+                        {SQFT_BANDS.map((band) => (
+                          <option key={band.id} value={band.id}>
+                            {band.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
                 </div>
+              </section>
+            )}
 
-                <div>
-                  <span className="block text-xs font-bold uppercase tracking-wider text-[#EC4899] mb-2">
-                    Property Type
-                  </span>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                    {PROPERTY_TYPES.map((pt) => {
-                      const active = propertyType === pt;
+            {/* Step 3: Extra Care Add-Ons (Zero Prices) */}
+            {formSettings.addOnsVisible && (
+              <section className="overflow-hidden rounded-3xl border-2 border-cyan-200 dark:border-cyan-700/60 bg-white dark:bg-[#150B2E] shadow-sm tidyups-glow-card">
+                <div className="h-1.5 bg-gradient-to-r from-[#06B6D4] via-[#8B5CF6] to-[#EC4899]" />
+                <div className="p-6 sm:p-7 space-y-4">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#06B6D4] to-[#7C3AED] text-sm font-bold text-white shadow-sm">
+                      {formSettings.propertyDetailsVisible ? 3 : 2}
+                    </span>
+                    <div>
+                      <h2 className="font-display text-xl font-bold text-[#1E0A3C] dark:text-white">
+                        Extra Care Add-Ons
+                      </h2>
+                      <p className="text-xs text-slate-500 dark:text-fuchsia-200/75">
+                        Select any specialty extras to include in your custom quote
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {BOOKING_ADD_ONS.map((addon) => {
+                      const active = selectedAddOns.includes(addon.id);
                       return (
                         <button
-                          key={pt}
+                          key={addon.id}
                           type="button"
-                          onClick={() => setPropertyType(pt)}
-                          className={`flex items-center gap-2 rounded-xl border-2 px-3 py-2.5 text-xs font-bold transition-all cursor-pointer ${
+                          onClick={() => toggleAddOn(addon.id)}
+                          className={`text-left rounded-2xl border-2 p-3.5 transition-all cursor-pointer ${
                             active
-                              ? 'border-[#EC4899] bg-pink-50 dark:bg-pink-950/60 text-[#BE185D] dark:text-[#F9A8D4]'
-                              : 'border-fuchsia-100 dark:border-fuchsia-900/70 bg-white dark:bg-[#1B0E38] text-slate-700 dark:text-fuchsia-100 hover:border-pink-300'
+                              ? 'border-[#EC4899] bg-gradient-to-br from-fuchsia-50 to-pink-50 dark:from-fuchsia-950/70 dark:to-pink-950/60 shadow-sm'
+                              : 'border-fuchsia-100 dark:border-fuchsia-900/60 bg-[#FFF9FE] dark:bg-[#1B0E38] hover:border-[#A855F7]'
                           }`}
                         >
-                          <Home className="h-3.5 w-3.5 shrink-0 text-[#EC4899]" />
-                          <span className="truncate">{pt}</span>
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="text-xs font-bold text-[#1E0A3C] dark:text-white">
+                              {addon.label}
+                            </span>
+                            <span
+                              className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                                active
+                                  ? 'bg-[#EC4899] text-white'
+                                  : 'bg-purple-100 dark:bg-purple-900/70 text-[#7C3AED] dark:text-[#F472B6]'
+                              }`}
+                            >
+                              {active ? 'Added' : addon.tag}
+                            </span>
+                          </div>
+                          <p className="mt-1.5 text-[11px] text-slate-500 dark:text-fuchsia-200/70">
+                            {addon.detail}
+                          </p>
                         </button>
                       );
                     })}
                   </div>
                 </div>
+              </section>
+            )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  {/* Bedrooms Tactile Stepper */}
-                  <div className="rounded-2xl border-2 border-fuchsia-100 dark:border-fuchsia-900/70 bg-fuchsia-50/40 dark:bg-[#1B0E38] p-4">
-                    <span className="block text-xs font-bold text-slate-600 dark:text-fuchsia-200 mb-2">
-                      Bedrooms / Offices
-                    </span>
-                    <div className="flex items-center justify-between">
-                      <button
-                        type="button"
-                        onClick={() => setBedrooms((b) => Math.max(0, b - 1))}
-                        className="flex h-9 w-9 items-center justify-center rounded-xl bg-white dark:bg-[#2A1654] border border-fuchsia-200 dark:border-fuchsia-700 text-[#9333EA] dark:text-[#F472B6] hover:bg-fuchsia-100 cursor-pointer"
-                        aria-label="Decrease bedrooms"
-                      >
-                        <Minus className="h-4 w-4" />
-                      </button>
-                      <span className="font-display text-2xl font-bold text-[#1E0A3C] dark:text-white tabular-nums">
-                        {bedrooms}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setBedrooms((b) => Math.min(12, b + 1))}
-                        className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#EC4899] to-[#9333EA] text-white shadow-sm cursor-pointer"
-                        aria-label="Increase bedrooms"
-                      >
-                        <Plus className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Bathrooms Tactile Stepper */}
-                  <div className="rounded-2xl border-2 border-fuchsia-100 dark:border-fuchsia-900/70 bg-fuchsia-50/40 dark:bg-[#1B0E38] p-4">
-                    <span className="block text-xs font-bold text-slate-600 dark:text-fuchsia-200 mb-2">
-                      Bathrooms
-                    </span>
-                    <div className="flex items-center justify-between">
-                      <button
-                        type="button"
-                        onClick={() => setBathrooms((b) => Math.max(0.5, b - 0.5))}
-                        className="flex h-9 w-9 items-center justify-center rounded-xl bg-white dark:bg-[#2A1654] border border-fuchsia-200 dark:border-fuchsia-700 text-[#9333EA] dark:text-[#F472B6] hover:bg-fuchsia-100 cursor-pointer"
-                        aria-label="Decrease bathrooms"
-                      >
-                        <Minus className="h-4 w-4" />
-                      </button>
-                      <span className="font-display text-2xl font-bold text-[#1E0A3C] dark:text-white tabular-nums">
-                        {bathrooms}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setBathrooms((b) => Math.min(10, b + 0.5))}
-                        className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#EC4899] to-[#9333EA] text-white shadow-sm cursor-pointer"
-                        aria-label="Increase bathrooms"
-                      >
-                        <Plus className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Approx Size */}
-                  <div className="rounded-2xl border-2 border-fuchsia-100 dark:border-fuchsia-900/70 bg-fuchsia-50/40 dark:bg-[#1B0E38] p-4 flex flex-col justify-between">
-                    <label
-                      htmlFor="booking-sqft"
-                      className="block text-xs font-bold text-slate-600 dark:text-fuchsia-200 mb-2"
-                    >
-                      Approximate Size
-                    </label>
-                    <select
-                      id="booking-sqft"
-                      value={sqftBand}
-                      onChange={(e) => setSqftBand(e.target.value)}
-                      className="w-full rounded-xl border border-fuchsia-200 dark:border-fuchsia-700 bg-white dark:bg-[#150B2E] px-3 py-2 text-sm font-semibold text-[#1E0A3C] dark:text-white"
-                    >
-                      {SQFT_BANDS.map((band) => (
-                        <option key={band.id} value={band.id}>
-                          {band.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            {/* Step 3: Extra Care Add-Ons (Zero Prices) */}
-            <section className="overflow-hidden rounded-3xl border-2 border-cyan-200 dark:border-cyan-700/60 bg-white dark:bg-[#150B2E] shadow-sm tidyups-glow-card">
-              <div className="h-1.5 bg-gradient-to-r from-[#06B6D4] via-[#8B5CF6] to-[#EC4899]" />
-              <div className="p-6 sm:p-7 space-y-4">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#06B6D4] to-[#7C3AED] text-sm font-bold text-white shadow-sm">
-                    3
-                  </span>
-                  <div>
-                    <h2 className="font-display text-xl font-bold text-[#1E0A3C] dark:text-white">
-                      Extra Care Add-Ons
-                    </h2>
-                    <p className="text-xs text-slate-500 dark:text-fuchsia-200/75">
-                      Select any specialty extras to include in your custom quote
-                    </p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {BOOKING_ADD_ONS.map((addon) => {
-                    const active = selectedAddOns.includes(addon.id);
-                    return (
-                      <button
-                        key={addon.id}
-                        type="button"
-                        onClick={() => toggleAddOn(addon.id)}
-                        className={`text-left rounded-2xl border-2 p-3.5 transition-all cursor-pointer ${
-                          active
-                            ? 'border-[#EC4899] bg-gradient-to-br from-fuchsia-50 to-pink-50 dark:from-fuchsia-950/70 dark:to-pink-950/60 shadow-sm'
-                            : 'border-fuchsia-100 dark:border-fuchsia-900/60 bg-[#FFF9FE] dark:bg-[#1B0E38] hover:border-[#A855F7]'
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="text-xs font-bold text-[#1E0A3C] dark:text-white">
-                            {addon.label}
-                          </span>
-                          <span
-                            className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                              active
-                                ? 'bg-[#EC4899] text-white'
-                                : 'bg-purple-100 dark:bg-purple-900/70 text-[#7C3AED] dark:text-[#F472B6]'
-                            }`}
-                          >
-                            {active ? 'Added' : addon.tag}
-                          </span>
-                        </div>
-                        <p className="mt-1.5 text-[11px] text-slate-500 dark:text-fuchsia-200/70">
-                          {addon.detail}
-                        </p>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </section>
-
-            {/* Step 4: Schedule & Alberta Address Autocomplete */}
+            {/* Schedule & Alberta Address Autocomplete */}
             <section className="overflow-hidden rounded-3xl border-2 border-fuchsia-200 dark:border-fuchsia-700/60 bg-white dark:bg-[#150B2E] shadow-sm tidyups-glow-card">
               <div className="h-1.5 bg-gradient-to-r from-[#D946EF] to-[#7C3AED]" />
               <div className="p-6 sm:p-7 space-y-5">
                 <div className="flex items-center gap-3">
                   <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#D946EF] to-[#7C3AED] text-sm font-bold text-white shadow-sm">
-                    4
+                    {2 + (formSettings.propertyDetailsVisible ? 1 : 0) + (formSettings.addOnsVisible ? 1 : 0)}
                   </span>
                   <div>
                     <h2 className="font-display text-xl font-bold text-[#1E0A3C] dark:text-white">
@@ -888,99 +925,137 @@ export function BookingPage({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div>
-                    <label
-                      htmlFor="booking-date"
-                      className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
-                    >
-                      Preferred Date
-                    </label>
-                    <input
-                      id="booking-date"
-                      type="date"
-                      value={preferredDate}
-                      onChange={(e) => setPreferredDate(e.target.value)}
-                      className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="booking-window"
-                      className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
-                    >
-                      Arrival Window
-                    </label>
-                    <select
-                      id="booking-window"
-                      value={arrivalWindow}
-                      onChange={(e) => setArrivalWindow(e.target.value)}
-                      className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
-                    >
-                      {ARRIVAL_WINDOWS.map((win) => (
-                        <option key={win} value={win}>
-                          {win}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="booking-entry"
-                      className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
-                    >
-                      Entry Instructions
-                    </label>
-                    <select
-                      id="booking-entry"
-                      value={entryMethod}
-                      onChange={(e) => setEntryMethod(e.target.value)}
-                      className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
-                    >
-                      {ENTRY_METHODS.map((m) => (
-                        <option key={m} value={m}>
-                          {m}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label
-                      htmlFor="booking-street"
-                      className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200"
-                    >
-                      Street Address (Auto-Populates City &amp; Postal Code)
-                    </label>
-                    {addressAutoFilled && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        Auto-populated
-                      </span>
+                {(formSettings.preferredDateVisible ||
+                  formSettings.arrivalWindowVisible ||
+                  formSettings.entryMethodVisible) && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    {formSettings.preferredDateVisible && (
+                      <div>
+                        <label
+                          htmlFor="booking-date"
+                          className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
+                        >
+                          Preferred Date{' '}
+                          {formSettings.preferredDateRequired ? (
+                            <span className="text-[#EC4899]">*</span>
+                          ) : (
+                            <span className="font-normal text-slate-400">(Optional)</span>
+                          )}
+                        </label>
+                        <input
+                          id="booking-date"
+                          type="date"
+                          required={formSettings.preferredDateRequired}
+                          value={preferredDate}
+                          onChange={(e) => setPreferredDate(e.target.value)}
+                          className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
+                        />
+                      </div>
+                    )}
+                    {formSettings.arrivalWindowVisible && (
+                      <div>
+                        <label
+                          htmlFor="booking-window"
+                          className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
+                        >
+                          Arrival Window{' '}
+                          {formSettings.arrivalWindowRequired ? (
+                            <span className="text-[#EC4899]">*</span>
+                          ) : (
+                            <span className="font-normal text-slate-400">(Optional)</span>
+                          )}
+                        </label>
+                        <select
+                          id="booking-window"
+                          required={formSettings.arrivalWindowRequired}
+                          value={arrivalWindow}
+                          onChange={(e) => setArrivalWindow(e.target.value)}
+                          className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
+                        >
+                          {ARRIVAL_WINDOWS.map((win) => (
+                            <option key={win} value={win}>
+                              {win}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                    {formSettings.entryMethodVisible && (
+                      <div>
+                        <label
+                          htmlFor="booking-entry"
+                          className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
+                        >
+                          Entry Instructions{' '}
+                          {formSettings.entryMethodRequired ? (
+                            <span className="text-[#EC4899]">*</span>
+                          ) : (
+                            <span className="font-normal text-slate-400">(Optional)</span>
+                          )}
+                        </label>
+                        <select
+                          id="booking-entry"
+                          required={formSettings.entryMethodRequired}
+                          value={entryMethod}
+                          onChange={(e) => setEntryMethod(e.target.value)}
+                          className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
+                        >
+                          {ENTRY_METHODS.map((m) => (
+                            <option key={m} value={m}>
+                              {m}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                     )}
                   </div>
-                  <AddressAutocompleteInput
-                    id="booking-street"
-                    value={streetAddress}
-                    onChange={(val) => {
-                      setStreetAddress(val);
-                      if (!val) setAddressAutoFilled(false);
-                    }}
-                    onAddressSelect={(sel) => {
-                      setStreetAddress(sel.streetAddress);
-                      setAddressAutoFilled(true);
-                      if (sel.postalCode) setPostalCode(sel.postalCode.toUpperCase());
-                      if (sel.city) {
-                        const match = LOCATIONS.find(
-                          (l) => l.city.toLowerCase() === sel.city!.toLowerCase()
-                        );
-                        if (match) setArea(match.city);
-                      }
-                    }}
-                  />
-                </div>
+                )}
+
+                {formSettings.streetAddressVisible && (
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label
+                        htmlFor="booking-street"
+                        className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200"
+                      >
+                        Street Address{' '}
+                        {formSettings.streetAddressRequired ? (
+                          <span className="text-[#EC4899]">*</span>
+                        ) : (
+                          <span className="font-normal text-slate-400">
+                            (Optional · Auto-populates city &amp; postal code)
+                          </span>
+                        )}
+                      </label>
+                      {addressAutoFilled && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Auto-populated
+                        </span>
+                      )}
+                    </div>
+                    <AddressAutocompleteInput
+                      id="booking-street"
+                      required={formSettings.streetAddressRequired}
+                      value={streetAddress}
+                      onChange={(val) => {
+                        setStreetAddress(val);
+                        if (!val) setAddressAutoFilled(false);
+                      }}
+                      onAddressSelect={(sel) => {
+                        setStreetAddress(sel.streetAddress);
+                        setAddressAutoFilled(true);
+                        if (sel.postalCode) setPostalCode(sel.postalCode.toUpperCase());
+                        if (sel.city) {
+                          const match = LOCATIONS.find(
+                            (l) => l.city.toLowerCase() === sel.city!.toLowerCase()
+                          );
+                          if (match) setArea(match.city);
+                        }
+                      }}
+                    />
+                  </div>
+                )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
@@ -988,7 +1063,7 @@ export function BookingPage({
                       htmlFor="booking-area"
                       className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
                     >
-                      City / Community
+                      City / Community <span className="text-[#EC4899]">*</span>
                     </label>
                     <select
                       id="booking-area"
@@ -1003,35 +1078,43 @@ export function BookingPage({
                       ))}
                     </select>
                   </div>
-                  <div>
-                    <label
-                      htmlFor="booking-postal"
-                      className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
-                    >
-                      Postal Code
-                    </label>
-                    <input
-                      id="booking-postal"
-                      type="text"
-                      value={postalCode}
-                      onChange={(e) => setPostalCode(e.target.value.toUpperCase())}
-                      placeholder="T6W 4L3"
-                      autoComplete="postal-code"
-                      maxLength={10}
-                      className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm font-mono font-semibold text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
-                    />
-                  </div>
+                  {formSettings.postalCodeVisible && (
+                    <div>
+                      <label
+                        htmlFor="booking-postal"
+                        className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
+                      >
+                        Postal Code{' '}
+                        {formSettings.postalCodeRequired ? (
+                          <span className="text-[#EC4899]">*</span>
+                        ) : (
+                          <span className="font-normal text-slate-400">(Optional)</span>
+                        )}
+                      </label>
+                      <input
+                        id="booking-postal"
+                        type="text"
+                        required={formSettings.postalCodeRequired}
+                        value={postalCode}
+                        onChange={(e) => setPostalCode(e.target.value.toUpperCase())}
+                        placeholder="T6W 4L3"
+                        autoComplete="postal-code"
+                        maxLength={10}
+                        className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm font-mono font-semibold text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
             </section>
 
-            {/* Step 5: Contact Info */}
+            {/* Contact Info */}
             <section className="overflow-hidden rounded-3xl border-2 border-purple-200 dark:border-purple-700/60 bg-white dark:bg-[#150B2E] shadow-sm tidyups-glow-card">
               <div className="h-1.5 bg-gradient-to-r from-[#7C3AED] via-[#EC4899] to-[#F59E0B]" />
               <div className="p-6 sm:p-7 space-y-5">
                 <div className="flex items-center gap-3">
                   <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#7C3AED] to-[#EC4899] text-sm font-bold text-white shadow-sm">
-                    5
+                    {3 + (formSettings.propertyDetailsVisible ? 1 : 0) + (formSettings.addOnsVisible ? 1 : 0)}
                   </span>
                   <div>
                     <h2 className="font-display text-xl font-bold text-[#1E0A3C] dark:text-white">
@@ -1049,14 +1132,19 @@ export function BookingPage({
                       htmlFor="booking-name"
                       className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
                     >
-                      Full Name *
+                      Full Name{' '}
+                      {formSettings.fullNameRequired ? (
+                        <span className="text-[#EC4899]">*</span>
+                      ) : (
+                        <span className="font-normal text-slate-400">(Optional)</span>
+                      )}
                     </label>
                     <div className="relative">
                       <User className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#9333EA]" />
                       <input
                         id="booking-name"
                         type="text"
-                        required
+                        required={formSettings.fullNameRequired}
                         autoComplete="name"
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
@@ -1065,60 +1153,86 @@ export function BookingPage({
                       />
                     </div>
                   </div>
-                  <div>
-                    <label
-                      htmlFor="booking-phone"
-                      className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
-                    >
-                      Phone Number *
-                    </label>
-                    <input
-                      id="booking-phone"
-                      type="tel"
-                      required
-                      autoComplete="tel"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="(780) 555-0192"
-                      className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="booking-email"
-                      className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
-                    >
-                      Email Address *
-                    </label>
-                    <input
-                      id="booking-email"
-                      type="email"
-                      required
-                      autoComplete="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@example.com"
-                      className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
-                    />
-                  </div>
+                  {formSettings.phoneVisible && (
+                    <div>
+                      <label
+                        htmlFor="booking-phone"
+                        className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
+                      >
+                        Phone Number{' '}
+                        {formSettings.phoneRequired ? (
+                          <span className="text-[#EC4899]">*</span>
+                        ) : (
+                          <span className="font-normal text-slate-400">(Optional)</span>
+                        )}
+                      </label>
+                      <input
+                        id="booking-phone"
+                        type="tel"
+                        required={formSettings.phoneRequired}
+                        autoComplete="tel"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="(780) 555-0192"
+                        className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
+                      />
+                    </div>
+                  )}
+                  {formSettings.emailVisible && (
+                    <div>
+                      <label
+                        htmlFor="booking-email"
+                        className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
+                      >
+                        Email Address{' '}
+                        {formSettings.emailRequired ? (
+                          <span className="text-[#EC4899]">*</span>
+                        ) : (
+                          <span className="font-normal text-slate-400">(Optional)</span>
+                        )}
+                      </label>
+                      <input
+                        id="booking-email"
+                        type="email"
+                        required={formSettings.emailRequired}
+                        autoComplete="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder={
+                          formSettings.emailRequired
+                            ? 'you@example.com'
+                            : 'you@example.com (optional)'
+                        }
+                        className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
+                      />
+                    </div>
+                  )}
                 </div>
 
-                <div>
-                  <label
-                    htmlFor="booking-notes"
-                    className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
-                  >
-                    Special Notes (Pets, Buzzer Code, Priority Rooms)
-                  </label>
-                  <textarea
-                    id="booking-notes"
-                    rows={3}
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Any pets, parking tips, or priority focus areas..."
-                    className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
-                  />
-                </div>
+                {formSettings.notesVisible && (
+                  <div>
+                    <label
+                      htmlFor="booking-notes"
+                      className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
+                    >
+                      Special Notes (Pets, Buzzer Code, Priority Rooms){' '}
+                      {formSettings.notesRequired ? (
+                        <span className="text-[#EC4899]">*</span>
+                      ) : (
+                        <span className="font-normal text-slate-400">(Optional)</span>
+                      )}
+                    </label>
+                    <textarea
+                      id="booking-notes"
+                      rows={3}
+                      required={formSettings.notesRequired}
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder="Any pets, parking tips, or priority focus areas..."
+                      className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
+                    />
+                  </div>
+                )}
 
                 {submitError && (
                   <p className="rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 px-4 py-3 text-sm font-semibold text-rose-700 dark:text-rose-200">

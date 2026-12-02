@@ -813,14 +813,56 @@ Also return:
       estimatedTotalCad,
     } = req.body ?? {};
 
-    if (!fullName || typeof fullName !== 'string' || fullName.trim().length < 2) {
+    const cleanName = typeof fullName === 'string' ? fullName.trim() : '';
+    const cleanEmail = typeof email === 'string' ? email.trim() : '';
+    const cleanPhone = typeof phone === 'string' ? phone.trim() : '';
+    const cleanStreet = typeof streetAddress === 'string' ? streetAddress.trim() : '';
+    const cleanPostal = typeof postalCode === 'string' ? postalCode.trim().toUpperCase() : '';
+    const cleanDate = typeof preferredDate === 'string' ? preferredDate.trim() : '';
+    const cleanNotes = typeof notes === 'string' ? notes.trim() : '';
+
+    const requiredFields =
+      req.body && typeof req.body.requiredFields === 'object' && req.body.requiredFields !== null
+        ? (req.body.requiredFields as Record<string, unknown>)
+        : {};
+
+    const requireName = requiredFields.fullName !== false;
+    const requirePhone = requiredFields.phone !== false;
+    const requireEmail = requiredFields.email === true;
+    const requireStreet = requiredFields.streetAddress === true;
+    const requirePostal = requiredFields.postalCode === true;
+    const requireDate = requiredFields.preferredDate === true;
+    const requireNotes = requiredFields.notes === true;
+
+    if (requireName && cleanName.length < 2) {
       return res.status(400).json({ error: 'Please enter your full name.' });
     }
-    if (!email || typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      return res.status(400).json({ error: 'Please enter a valid email address.' });
+    if (requireEmail && !cleanEmail) {
+      return res.status(400).json({ error: 'Please enter your email address.' });
     }
-    if (!phone || typeof phone !== 'string' || phone.replace(/\D/g, '').length < 7) {
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return res.status(400).json({ error: 'Please enter a valid email address (or leave it blank if optional).' });
+    }
+    if (requirePhone && cleanPhone.replace(/\D/g, '').length < 7) {
       return res.status(400).json({ error: 'Please enter a valid phone number.' });
+    }
+    if (cleanPhone && cleanPhone.replace(/\D/g, '').length < 7) {
+      return res.status(400).json({ error: 'Please enter a valid 10-digit phone number.' });
+    }
+    if (!cleanName && !cleanPhone && !cleanEmail) {
+      return res.status(400).json({ error: 'Please provide at least a name, phone number, or email address so we can confirm your booking.' });
+    }
+    if (requireStreet && cleanStreet.length < 3) {
+      return res.status(400).json({ error: 'Please enter your street address.' });
+    }
+    if (requirePostal && cleanPostal.length < 3) {
+      return res.status(400).json({ error: 'Please enter your postal code.' });
+    }
+    if (requireDate && !cleanDate) {
+      return res.status(400).json({ error: 'Please select a preferred cleaning date.' });
+    }
+    if (requireNotes && cleanNotes.length < 2) {
+      return res.status(400).json({ error: 'Please enter your special notes or instructions.' });
     }
 
     const confirmationCode = `TDU-${Math.floor(100000 + Math.random() * 900000)}`;
@@ -829,25 +871,25 @@ Also return:
       confirmationCode,
       receivedAt: new Date().toISOString(),
       summary: {
-        fullName: fullName.trim(),
-        email: email.trim(),
-        phone: phone.trim(),
+        fullName: cleanName,
+        email: cleanEmail,
+        phone: cleanPhone,
         area: typeof area === 'string' ? area : 'Edmonton',
         service: typeof service === 'string' ? service : 'Home Cleaning Services',
-        preferredDate: typeof preferredDate === 'string' && preferredDate ? preferredDate : 'Next available',
+        preferredDate: cleanDate || 'Next available',
         arrivalWindow: typeof arrivalWindow === 'string' ? arrivalWindow : '8:00 AM – 10:00 AM',
         frequency: typeof frequency === 'string' ? frequency : 'One-Time',
         propertyType: typeof propertyType === 'string' ? propertyType : 'Detached Home',
         bedrooms: typeof bedrooms === 'number' ? bedrooms : undefined,
         bathrooms: typeof bathrooms === 'number' ? bathrooms : undefined,
         sqftBand: typeof sqftBand === 'string' ? sqftBand : undefined,
-        streetAddress: typeof streetAddress === 'string' ? streetAddress.trim() : '',
-        postalCode: typeof postalCode === 'string' ? postalCode.trim().toUpperCase() : '',
+        streetAddress: cleanStreet,
+        postalCode: cleanPostal,
         entryMethod: typeof entryMethod === 'string' ? entryMethod : '',
         addOns: Array.isArray(addOns) ? addOns : [],
         estimatedRange: typeof estimatedRange === 'string' ? estimatedRange : undefined,
         estimatedTotalCad: typeof estimatedTotalCad === 'number' ? estimatedTotalCad : undefined,
-        notes: typeof notes === 'string' ? notes.trim() : '',
+        notes: cleanNotes,
       },
     });
   });

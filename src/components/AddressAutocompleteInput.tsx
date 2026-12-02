@@ -16,6 +16,7 @@ interface AddressAutocompleteProps {
   onAddressSelect: (selection: ParsedAddressSelection) => void;
   placeholder?: string;
   id?: string;
+  required?: boolean;
 }
 
 const KNOWN_COMMUNITIES = [
@@ -49,6 +50,7 @@ function PlacesAutocompleteInner({
   onAddressSelect,
   placeholder,
   id,
+  required,
 }: AddressAutocompleteProps) {
   const placesLib = useMapsLibrary('places');
   const sessionTokenRef = useRef<google.maps.places.AutocompleteSessionToken | null>(null);
@@ -206,6 +208,7 @@ function PlacesAutocompleteInner({
         <input
           id={id}
           type="text"
+          required={required}
           value={value}
           onChange={(e) => {
             setJustSelected(false);
@@ -297,6 +300,7 @@ export function AddressAutocompleteInput(props: AddressAutocompleteProps) {
         <input
           id={props.id}
           type="text"
+          required={props.required}
           value={props.value}
           onChange={(e) => props.onChange(e.target.value)}
           placeholder={props.placeholder || 'e.g., 8306 Chappelle Way SW'}

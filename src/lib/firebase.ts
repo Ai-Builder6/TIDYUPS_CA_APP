@@ -188,12 +188,56 @@ function cleanCode(value: string, fallbackPrefix: string): string {
   return `${fallbackPrefix}-${Math.floor(100000 + Math.random() * 900000)}`;
 }
 
+export interface BookingFormSettings {
+  fullNameRequired: boolean;
+  phoneVisible: boolean;
+  phoneRequired: boolean;
+  emailVisible: boolean;
+  emailRequired: boolean;
+  streetAddressVisible: boolean;
+  streetAddressRequired: boolean;
+  postalCodeVisible: boolean;
+  postalCodeRequired: boolean;
+  preferredDateVisible: boolean;
+  preferredDateRequired: boolean;
+  arrivalWindowVisible: boolean;
+  arrivalWindowRequired: boolean;
+  entryMethodVisible: boolean;
+  entryMethodRequired: boolean;
+  notesVisible: boolean;
+  notesRequired: boolean;
+  propertyDetailsVisible: boolean;
+  addOnsVisible: boolean;
+}
+
+export const DEFAULT_BOOKING_FORM_SETTINGS: BookingFormSettings = {
+  fullNameRequired: true,
+  phoneVisible: true,
+  phoneRequired: true,
+  emailVisible: true,
+  emailRequired: false, // Optional by default so customers without email can still book
+  streetAddressVisible: true,
+  streetAddressRequired: false,
+  postalCodeVisible: true,
+  postalCodeRequired: false,
+  preferredDateVisible: true,
+  preferredDateRequired: false,
+  arrivalWindowVisible: true,
+  arrivalWindowRequired: false,
+  entryMethodVisible: true,
+  entryMethodRequired: false,
+  notesVisible: true,
+  notesRequired: false,
+  propertyDetailsVisible: true,
+  addOnsVisible: true,
+};
+
 export interface BookingDoc {
   id: string;
   confirmationCode: string;
-  fullName: string;
-  email: string;
-  phone: string;
+  fullName?: string;
+  email?: string;
+  phone?: string;
   area: string;
   service: string;
   preferredDate?: string;
@@ -282,9 +326,9 @@ export interface OwnerWorkspaceDoc {
 
 export async function saveBookingToFirestore(input: {
   confirmationCode: string;
-  fullName: string;
-  email: string;
-  phone: string;
+  fullName?: string;
+  email?: string;
+  phone?: string;
   area: string;
   service: string;
   preferredDate?: string;
@@ -303,11 +347,14 @@ export async function saveBookingToFirestore(input: {
 }): Promise<string> {
   const path = 'bookings';
   try {
+    const cleanFullName = clampStr(input.fullName, 120);
+    const cleanEmail = clampStr(input.email, 160);
+    const cleanPhone = clampStr(input.phone, 40);
     const payload: Record<string, unknown> = {
       confirmationCode: cleanCode(input.confirmationCode, 'TDU'),
-      fullName: clampStr(input.fullName, 120),
-      email: clampStr(input.email, 160),
-      phone: clampStr(input.phone, 40),
+      fullName: cleanFullName,
+      email: cleanEmail,
+      phone: cleanPhone,
       area: clampStr(input.area || 'Edmonton', 80),
       service: clampStr(input.service || 'Home Cleaning Services', 120),
       status: 'new',
@@ -651,6 +698,134 @@ export async function saveWorkspaceConfig(
         updatedAt: serverTimestamp(),
       });
     }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+function normalizeBookingFormSettings(raw?: Partial<BookingFormSettings> | null): BookingFormSettings {
+  return {
+    fullNameRequired:
+      typeof raw?.fullNameRequired === 'boolean'
+        ? raw.fullNameRequired
+        : DEFAULT_BOOKING_FORM_SETTINGS.fullNameRequired,
+    phoneVisible:
+      typeof raw?.phoneVisible === 'boolean'
+        ? raw.phoneVisible
+        : DEFAULT_BOOKING_FORM_SETTINGS.phoneVisible,
+    phoneRequired:
+      typeof raw?.phoneRequired === 'boolean'
+        ? raw.phoneRequired
+        : DEFAULT_BOOKING_FORM_SETTINGS.phoneRequired,
+    emailVisible:
+      typeof raw?.emailVisible === 'boolean'
+        ? raw.emailVisible
+        : DEFAULT_BOOKING_FORM_SETTINGS.emailVisible,
+    emailRequired:
+      typeof raw?.emailRequired === 'boolean'
+        ? raw.emailRequired
+        : DEFAULT_BOOKING_FORM_SETTINGS.emailRequired,
+    streetAddressVisible:
+      typeof raw?.streetAddressVisible === 'boolean'
+        ? raw.streetAddressVisible
+        : DEFAULT_BOOKING_FORM_SETTINGS.streetAddressVisible,
+    streetAddressRequired:
+      typeof raw?.streetAddressRequired === 'boolean'
+        ? raw.streetAddressRequired
+        : DEFAULT_BOOKING_FORM_SETTINGS.streetAddressRequired,
+    postalCodeVisible:
+      typeof raw?.postalCodeVisible === 'boolean'
+        ? raw.postalCodeVisible
+        : DEFAULT_BOOKING_FORM_SETTINGS.postalCodeVisible,
+    postalCodeRequired:
+      typeof raw?.postalCodeRequired === 'boolean'
+        ? raw.postalCodeRequired
+        : DEFAULT_BOOKING_FORM_SETTINGS.postalCodeRequired,
+    preferredDateVisible:
+      typeof raw?.preferredDateVisible === 'boolean'
+        ? raw.preferredDateVisible
+        : DEFAULT_BOOKING_FORM_SETTINGS.preferredDateVisible,
+    preferredDateRequired:
+      typeof raw?.preferredDateRequired === 'boolean'
+        ? raw.preferredDateRequired
+        : DEFAULT_BOOKING_FORM_SETTINGS.preferredDateRequired,
+    arrivalWindowVisible:
+      typeof raw?.arrivalWindowVisible === 'boolean'
+        ? raw.arrivalWindowVisible
+        : DEFAULT_BOOKING_FORM_SETTINGS.arrivalWindowVisible,
+    arrivalWindowRequired:
+      typeof raw?.arrivalWindowRequired === 'boolean'
+        ? raw.arrivalWindowRequired
+        : DEFAULT_BOOKING_FORM_SETTINGS.arrivalWindowRequired,
+    entryMethodVisible:
+      typeof raw?.entryMethodVisible === 'boolean'
+        ? raw.entryMethodVisible
+        : DEFAULT_BOOKING_FORM_SETTINGS.entryMethodVisible,
+    entryMethodRequired:
+      typeof raw?.entryMethodRequired === 'boolean'
+        ? raw.entryMethodRequired
+        : DEFAULT_BOOKING_FORM_SETTINGS.entryMethodRequired,
+    notesVisible:
+      typeof raw?.notesVisible === 'boolean'
+        ? raw.notesVisible
+        : DEFAULT_BOOKING_FORM_SETTINGS.notesVisible,
+    notesRequired:
+      typeof raw?.notesRequired === 'boolean'
+        ? raw.notesRequired
+        : DEFAULT_BOOKING_FORM_SETTINGS.notesRequired,
+    propertyDetailsVisible:
+      typeof raw?.propertyDetailsVisible === 'boolean'
+        ? raw.propertyDetailsVisible
+        : DEFAULT_BOOKING_FORM_SETTINGS.propertyDetailsVisible,
+    addOnsVisible:
+      typeof raw?.addOnsVisible === 'boolean'
+        ? raw.addOnsVisible
+        : DEFAULT_BOOKING_FORM_SETTINGS.addOnsVisible,
+  };
+}
+
+export function subscribeBookingFormSettings(
+  onSettings: (settings: BookingFormSettings) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const ref = doc(db, 'app_settings', 'booking_form');
+  return onSnapshot(
+    ref,
+    (snap) => {
+      if (snap.exists()) {
+        onSettings(normalizeBookingFormSettings(snap.data() as Partial<BookingFormSettings>));
+      } else {
+        onSettings({ ...DEFAULT_BOOKING_FORM_SETTINGS });
+      }
+    },
+    (err) => {
+      onSettings({ ...DEFAULT_BOOKING_FORM_SETTINGS });
+      onError?.(err instanceof Error ? err : new Error(String(err)));
+    }
+  );
+}
+
+export async function saveBookingFormSettings(settings: BookingFormSettings): Promise<void> {
+  const path = 'app_settings/booking_form';
+  const ref = doc(db, 'app_settings', 'booking_form');
+  const normalized = normalizeBookingFormSettings(settings);
+  // Ensure hidden fields can never remain marked as required
+  const sanitized: BookingFormSettings = {
+    ...normalized,
+    phoneRequired: normalized.phoneVisible ? normalized.phoneRequired : false,
+    emailRequired: normalized.emailVisible ? normalized.emailRequired : false,
+    streetAddressRequired: normalized.streetAddressVisible ? normalized.streetAddressRequired : false,
+    postalCodeRequired: normalized.postalCodeVisible ? normalized.postalCodeRequired : false,
+    preferredDateRequired: normalized.preferredDateVisible ? normalized.preferredDateRequired : false,
+    arrivalWindowRequired: normalized.arrivalWindowVisible ? normalized.arrivalWindowRequired : false,
+    entryMethodRequired: normalized.entryMethodVisible ? normalized.entryMethodRequired : false,
+    notesRequired: normalized.notesVisible ? normalized.notesRequired : false,
+  };
+  try {
+    await setDoc(ref, {
+      ...sanitized,
+      updatedAt: serverTimestamp(),
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }

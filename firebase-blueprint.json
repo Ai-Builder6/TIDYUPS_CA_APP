@@ -6,9 +6,9 @@
       "type": "object",
       "properties": {
         "confirmationCode": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
-        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
-        "email": { "type": "string", "format": "email", "minLength": 5, "maxLength": 160 },
-        "phone": { "type": "string", "minLength": 7, "maxLength": 40 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
         "area": { "type": "string", "minLength": 2, "maxLength": 80 },
         "service": { "type": "string", "minLength": 2, "maxLength": 120 },
         "preferredDate": { "type": "string", "maxLength": 40 },
@@ -28,7 +28,56 @@
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["confirmationCode", "fullName", "email", "phone", "area", "service", "status", "createdAt"]
+      "required": ["confirmationCode", "area", "service", "status", "createdAt"]
+    },
+    "BookingFormSettings": {
+      "title": "BookingFormSettings",
+      "description": "Owner-configurable visibility and required toggles for questions on the public /booking form.",
+      "type": "object",
+      "properties": {
+        "fullNameRequired": { "type": "boolean" },
+        "phoneVisible": { "type": "boolean" },
+        "phoneRequired": { "type": "boolean" },
+        "emailVisible": { "type": "boolean" },
+        "emailRequired": { "type": "boolean" },
+        "streetAddressVisible": { "type": "boolean" },
+        "streetAddressRequired": { "type": "boolean" },
+        "postalCodeVisible": { "type": "boolean" },
+        "postalCodeRequired": { "type": "boolean" },
+        "preferredDateVisible": { "type": "boolean" },
+        "preferredDateRequired": { "type": "boolean" },
+        "arrivalWindowVisible": { "type": "boolean" },
+        "arrivalWindowRequired": { "type": "boolean" },
+        "entryMethodVisible": { "type": "boolean" },
+        "entryMethodRequired": { "type": "boolean" },
+        "notesVisible": { "type": "boolean" },
+        "notesRequired": { "type": "boolean" },
+        "propertyDetailsVisible": { "type": "boolean" },
+        "addOnsVisible": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "fullNameRequired",
+        "phoneVisible",
+        "phoneRequired",
+        "emailVisible",
+        "emailRequired",
+        "streetAddressVisible",
+        "streetAddressRequired",
+        "postalCodeVisible",
+        "postalCodeRequired",
+        "preferredDateVisible",
+        "preferredDateRequired",
+        "arrivalWindowVisible",
+        "arrivalWindowRequired",
+        "entryMethodVisible",
+        "entryMethodRequired",
+        "notesVisible",
+        "notesRequired",
+        "propertyDetailsVisible",
+        "addOnsVisible",
+        "updatedAt"
+      ]
     },
     "ContactMessage": {
       "title": "ContactMessage",
@@ -120,6 +169,10 @@
     "/bookings/{bookingId}": {
       "schema": { "$ref": "#/entities/BookingRecord" },
       "description": "Customer cleaning bookings created publicly; readable and manageable strictly by verified Tidyups admins."
+    },
+    "/app_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/BookingFormSettings" },
+      "description": "Non-PII public booking form question toggles; single document booking_form readable publicly, writable strictly by verified Tidyups admins."
     },
     "/contact_messages/{messageId}": {
       "schema": { "$ref": "#/entities/ContactMessage" },
