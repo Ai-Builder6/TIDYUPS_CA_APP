@@ -29,6 +29,102 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
+// Google Business Profile link for Tidyups Cleaning Service Inc., Edmonton, AB
+const FALLBACK_GOOGLE_MAPS_URL = 'https://maps.app.goo.gl/EyW8hc4kkFQ2CeVg8';
+
+// Clearly marked Place ID config for "Tidyups Cleaning Service Inc, Edmonton, AB".
+// Set GOOGLE_PLACE_ID in environment secrets (do not guess or hardcode an unverified Place ID).
+const GOOGLE_PLACE_ID_CONFIG = (process.env.GOOGLE_PLACE_ID || '').trim();
+
+const REVIEWS_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+
+interface CachedGoogleReview {
+  authorFirstName: string;
+  authorUri?: string;
+  rating: number;
+  relativePublishTimeDescription: string;
+  text: string;
+  publishTime?: string;
+  googleMapsUri?: string;
+}
+
+interface GoogleReviewsPayload {
+  configured: boolean;
+  status: 'live' | 'fallback';
+  rating: number | null;
+  userRatingCount: number | null;
+  googleMapsUri: string;
+  reviews: CachedGoogleReview[];
+  fetchedAt: string;
+  cachedUntil: string;
+  message?: string;
+}
+
+interface PlacesApiReviewRaw {
+  rating?: unknown;
+  relativePublishTimeDescription?: unknown;
+  publishTime?: unknown;
+  googleMapsUri?: unknown;
+  text?: { text?: unknown } | null;
+  originalText?: { text?: unknown } | null;
+  authorAttribution?: {
+    displayName?: unknown;
+    uri?: unknown;
+  } | null;
+}
+
+interface PlacesApiDetailsResponse {
+  rating?: unknown;
+  userRatingCount?: unknown;
+  googleMapsUri?: unknown;
+  reviews?: PlacesApiReviewRaw[];
+}
+
+let reviewsCache: {
+  cacheKey: string;
+  expiresAt: number;
+  payload: GoogleReviewsPayload;
+} | null = null;
+let lastReviewsConfigLogKey = '';
+
+function sanitizeExternalHttpUrl(rawUrl: unknown): string | undefined {
+  if (typeof rawUrl !== 'string') return undefined;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return undefined;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function extractReviewerFirstName(displayName: unknown): string {
+  if (typeof displayName !== 'string') return 'Google Reviewer';
+  const cleaned = displayName.trim();
+  if (!cleaned) return 'Google Reviewer';
+  const firstToken = cleaned.split(/\s+/)[0];
+  return firstToken || cleaned;
+}
+
+function buildFallbackReviewsPayload(reason: string): GoogleReviewsPayload {
+  const now = new Date();
+  return {
+    configured: false,
+    status: 'fallback',
+    rating: null,
+    userRatingCount: null,
+    googleMapsUri: FALLBACK_GOOGLE_MAPS_URL,
+    reviews: [],
+    fetchedAt: now.toISOString(),
+    cachedUntil: now.toISOString(),
+    message: reason,
+  };
+}
+
 function getGeminiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -329,6 +425,7 @@ async function startServer() {
         changefreq: 'monthly',
       })),
       { loc: `${baseDomain}/contact`, priority: '0.85', changefreq: 'monthly' },
+      { loc: `${baseDomain}/reviews`, priority: '0.85', changefreq: 'daily' },
       { loc: `${baseDomain}/faq`, priority: '0.85', changefreq: 'monthly' },
       { loc: `${baseDomain}/support`, priority: '0.8', changefreq: 'monthly' },
       { loc: `${baseDomain}/terms`, priority: '0.5', changefreq: 'yearly' },
@@ -444,6 +541,7 @@ ${urls
       '/',
       '/booking',
       '/contact',
+      '/reviews',
       '/faq',
       '/support',
       '/privacy',
@@ -729,6 +827,124 @@ Return valid JSON only.`;
       process.env.GOOGLE_MAPS_API_KEY ||
       '';
     res.json({ apiKey });
+  });
+
+  // 5a-2. Server-Cached (24h) Live Google Business Reviews via Google Places API (New)
+  // Note: Google Places API (New) Place Details returns up to 5 reviews sorted by relevance by Google.
+  app.get('/api/reviews', async (_req, res) => {
+    const apiKey = (process.env.GOOGLE_PLACES_API_KEY || '').trim();
+    const placeId = (process.env.GOOGLE_PLACE_ID || GOOGLE_PLACE_ID_CONFIG || '').trim();
+
+    if (!apiKey || !placeId) {
+      const missing: string[] = [];
+      if (!apiKey) missing.push('GOOGLE_PLACES_API_KEY');
+      if (!placeId) missing.push('GOOGLE_PLACE_ID');
+      const reason = `Missing server configuration: ${missing.join(' and ')}. Set in server environment secrets to enable live Google Business reviews.`;
+      const logKey = `missing:${missing.join(',')}`;
+      if (lastReviewsConfigLogKey !== logKey) {
+        console.warn(`[Google Reviews] ${reason}`);
+        lastReviewsConfigLogKey = logKey;
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json(buildFallbackReviewsPayload(reason));
+    }
+
+    const cacheKey = `${placeId}:${apiKey.slice(-6)}`;
+    const nowMs = Date.now();
+    if (reviewsCache && reviewsCache.cacheKey === cacheKey && nowMs < reviewsCache.expiresAt) {
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      return res.json(reviewsCache.payload);
+    }
+
+    try {
+      const endpoint = `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`;
+      const upstreamRes = await fetch(endpoint, {
+        method: 'GET',
+        headers: {
+          'X-Goog-Api-Key': apiKey,
+          'X-Goog-FieldMask': 'rating,userRatingCount,reviews,googleMapsUri',
+        },
+      });
+
+      if (!upstreamRes.ok) {
+        const errText = await upstreamRes.text().catch(() => '');
+        const reason = `Google Places API returned HTTP ${upstreamRes.status}.`;
+        console.error(`[Google Reviews] ${reason}`, errText.slice(0, 300));
+        // If we have previously cached live data, keep serving it instead of failing blank
+        if (reviewsCache && reviewsCache.payload.status === 'live') {
+          return res.json(reviewsCache.payload);
+        }
+        return res.json(buildFallbackReviewsPayload(reason));
+      }
+
+      const data = (await upstreamRes.json()) as PlacesApiDetailsResponse;
+      const rating =
+        typeof data.rating === 'number' && Number.isFinite(data.rating) ? data.rating : null;
+      const userRatingCount =
+        typeof data.userRatingCount === 'number' && Number.isFinite(data.userRatingCount)
+          ? data.userRatingCount
+          : null;
+      const googleMapsUri =
+        sanitizeExternalHttpUrl(data.googleMapsUri) || FALLBACK_GOOGLE_MAPS_URL;
+
+      // Preserve the exact array and order returned by Google Places API (up to 5 reviews).
+      // Never edit, shorten, filter, or reorder review entries.
+      const rawReviews = Array.isArray(data.reviews) ? data.reviews : [];
+      const mappedReviews: CachedGoogleReview[] = rawReviews.map((review) => {
+        const fullText =
+          typeof review.text?.text === 'string'
+            ? review.text.text
+            : typeof review.originalText?.text === 'string'
+              ? review.originalText.text
+              : '';
+        const starRating =
+          typeof review.rating === 'number' && Number.isFinite(review.rating)
+            ? Math.max(1, Math.min(5, Math.round(review.rating)))
+            : 5;
+        return {
+          authorFirstName: extractReviewerFirstName(review.authorAttribution?.displayName),
+          authorUri: sanitizeExternalHttpUrl(review.authorAttribution?.uri),
+          rating: starRating,
+          relativePublishTimeDescription:
+            typeof review.relativePublishTimeDescription === 'string'
+              ? review.relativePublishTimeDescription
+              : '',
+          text: fullText,
+          publishTime: typeof review.publishTime === 'string' ? review.publishTime : undefined,
+          googleMapsUri: sanitizeExternalHttpUrl(review.googleMapsUri),
+        };
+      });
+
+      const fetchedAt = new Date(nowMs).toISOString();
+      const cachedUntil = new Date(nowMs + REVIEWS_CACHE_TTL_MS).toISOString();
+      const payload: GoogleReviewsPayload = {
+        configured: true,
+        status: 'live',
+        rating,
+        userRatingCount,
+        googleMapsUri,
+        reviews: mappedReviews,
+        fetchedAt,
+        cachedUntil,
+      };
+
+      reviewsCache = {
+        cacheKey,
+        expiresAt: nowMs + REVIEWS_CACHE_TTL_MS,
+        payload,
+      };
+      lastReviewsConfigLogKey = 'live';
+
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      return res.json(payload);
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Unknown error contacting Places API.';
+      console.error('[Google Reviews] Failed to fetch Place Details:', msg);
+      if (reviewsCache && reviewsCache.payload.status === 'live') {
+        return res.json(reviewsCache.payload);
+      }
+      return res.json(buildFallbackReviewsPayload('Unable to retrieve Google reviews right now.'));
+    }
   });
 
   // 5b. Gemini-powered Voice-Active & Text Booking Parser for /booking

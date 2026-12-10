@@ -15,6 +15,7 @@ import {
   Trash2,
   CalendarCheck,
   BookOpen,
+  Star,
 } from 'lucide-react';
 import { BUSINESS_INFO } from '../data/siteData';
 import type { BrandContext } from '../lib/brandConfig';
@@ -131,6 +132,18 @@ export function Layout({
             </button>
 
             <a
+              href="/reviews"
+              onClick={(e) => handleLinkClick(e, '/reviews')}
+              className={`hidden md:inline-flex whitespace-nowrap shrink-0 text-sm font-bold transition-colors ${
+                currentPath === '/reviews'
+                  ? 'text-[#D946EF] dark:text-[#F472B6] underline decoration-2 underline-offset-4'
+                  : 'text-slate-700 dark:text-fuchsia-100/85 hover:text-[#9333EA] dark:hover:text-[#38BDF8]'
+              }`}
+            >
+              Reviews
+            </a>
+
+            <a
               href="/faq"
               onClick={(e) => handleLinkClick(e, '/faq')}
               className={`hidden md:inline-flex whitespace-nowrap shrink-0 text-sm font-bold transition-colors ${
@@ -201,9 +214,20 @@ export function Layout({
             </div>
             <div className="pt-2 border-t border-fuchsia-100 dark:border-fuchsia-900/60 flex items-center justify-between gap-2">
               <a
+                href="/reviews"
+                onClick={(e) => handleLinkClick(e, '/reviews')}
+                className={`inline-flex items-center justify-center rounded-xl border border-fuchsia-200 dark:border-fuchsia-800 px-3 py-2.5 text-sm font-bold transition-colors ${
+                  currentPath === '/reviews'
+                    ? 'bg-fuchsia-100 dark:bg-fuchsia-950/70 text-[#D946EF] dark:text-[#F472B6]'
+                    : 'text-[#1E0A3C] dark:text-fuchsia-100 hover:bg-fuchsia-50 dark:hover:bg-fuchsia-950/60'
+                }`}
+              >
+                Reviews
+              </a>
+              <a
                 href="/faq"
                 onClick={(e) => handleLinkClick(e, '/faq')}
-                className={`inline-flex items-center justify-center rounded-xl border border-fuchsia-200 dark:border-fuchsia-800 px-3.5 py-2.5 text-sm font-bold transition-colors ${
+                className={`inline-flex items-center justify-center rounded-xl border border-fuchsia-200 dark:border-fuchsia-800 px-3 py-2.5 text-sm font-bold transition-colors ${
                   currentPath === '/faq'
                     ? 'bg-fuchsia-100 dark:bg-fuchsia-950/70 text-[#D946EF] dark:text-[#F472B6]'
                     : 'text-[#1E0A3C] dark:text-fuchsia-100 hover:bg-fuchsia-50 dark:hover:bg-fuchsia-950/60'
@@ -377,6 +401,16 @@ export function Layout({
                   >
                     <CalendarCheck className="h-3.5 w-3.5" />
                     Online Booking App (/booking)
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="/reviews"
+                    onClick={(e) => handleLinkClick(e, '/reviews')}
+                    className="inline-flex items-center gap-1.5 font-extrabold text-[#FACC15] hover:text-white underline decoration-2 underline-offset-4 transition-colors"
+                  >
+                    <Star className="h-3.5 w-3.5" />
+                    Reviews (/reviews)
                   </a>
                 </li>
                 <li>
@@ -558,6 +592,14 @@ export function Layout({
               >
                 <Sparkles className="h-3.5 w-3.5 shrink-0" />
                 Book Cleaning
+              </a>
+              <a
+                href="/reviews"
+                onClick={(e) => handleLinkClick(e, '/reviews')}
+                className="inline-flex items-center gap-1.5 font-extrabold text-[#FDE047] hover:text-white underline decoration-2 underline-offset-4 transition-colors whitespace-nowrap"
+              >
+                <Star className="h-3.5 w-3.5 shrink-0" />
+                Reviews
               </a>
               <a
                 href="/faq"

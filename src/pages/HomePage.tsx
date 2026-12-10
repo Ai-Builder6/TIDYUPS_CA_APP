@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   Check,
   Clock,
+  ExternalLink,
   Leaf,
   MapPin,
   Mic,
@@ -14,6 +15,12 @@ import {
 } from 'lucide-react';
 import { BUSINESS_INFO, SERVICES, TESTIMONIALS, type ServiceItem } from '../data/siteData';
 import { LOCATIONS } from '../data/locationsData';
+import {
+  FALLBACK_GOOGLE_MAPS_URL,
+  sanitizeExternalHttpUrl,
+  useGoogleReviews,
+} from '../lib/googleReviews';
+import { GoogleWordmarkBadge, StarRatingRow } from './ReviewsPage';
 
 interface HomePageProps {
   onNavigate: (path: string) => void;
@@ -33,6 +40,21 @@ const IMG_BOOK_BANNER = '/assets/aistudio/Copy_of_833_Banner_001_-_Copy_de5f6067
 
 export function HomePage({ onNavigate }: HomePageProps) {
   const [selectedCategory, setSelectedCategory] = useState<'All' | ServiceItem['category']>('All');
+  const { data: googleReviewsData, loading: googleReviewsLoading } = useGoogleReviews();
+
+  const hasLiveGoogleReviews =
+    googleReviewsData?.status === 'live' &&
+    googleReviewsData.configured &&
+    typeof googleReviewsData.rating === 'number' &&
+    typeof googleReviewsData.userRatingCount === 'number';
+  const homepageGoogleReviews =
+    hasLiveGoogleReviews && Array.isArray(googleReviewsData?.reviews)
+      ? googleReviewsData.reviews.slice(0, 3)
+      : [];
+  const googleReviewsUrl = sanitizeExternalHttpUrl(
+    googleReviewsData?.googleMapsUri,
+    FALLBACK_GOOGLE_MAPS_URL
+  );
 
   const visibleServices =
     selectedCategory === 'All'
@@ -524,6 +546,104 @@ export function HomePage({ onNavigate }: HomePageProps) {
               </figure>
             ))}
           </div>
+        </div>
+      </section>
+
+      {/* 7. What our customers say — Live Google Reviews (24h cached) */}
+      <section
+        aria-label="What our customers say"
+        className="border-t border-fuchsia-200/70 dark:border-fuchsia-900/60 bg-gradient-to-br from-[#FFF5FD] via-white to-[#F3E8FF] dark:from-[#14082C] dark:via-[#0E0520] dark:to-[#1E0A3C] py-16 lg:py-20"
+      >
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-8">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div className="space-y-3">
+              <GoogleWordmarkBadge />
+              <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#1E0A3C] dark:text-white">
+                What our customers say
+              </h2>
+
+              {googleReviewsLoading ? (
+                <div className="h-6 w-52 rounded-lg bg-fuchsia-100 dark:bg-fuchsia-950/60 animate-pulse" />
+              ) : hasLiveGoogleReviews &&
+                googleReviewsData &&
+                googleReviewsData.rating !== null &&
+                googleReviewsData.userRatingCount !== null ? (
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="font-display text-2xl sm:text-3xl font-bold text-[#1E0A3C] dark:text-white tabular-nums">
+                    {googleReviewsData.rating.toFixed(1)}
+                  </span>
+                  <StarRatingRow rating={googleReviewsData.rating} />
+                  <span className="text-sm font-bold text-slate-700 dark:text-fuchsia-100/90 tabular-nums">
+                    ({googleReviewsData.userRatingCount.toLocaleString()} Google reviews)
+                  </span>
+                </div>
+              ) : (
+                <p className="text-base font-bold text-[#9333EA] dark:text-[#F472B6]">
+                  See our reviews on Google
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <a
+                href={googleReviewsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-2xl border-2 border-fuchsia-300 dark:border-fuchsia-700 bg-white dark:bg-[#1E0F3D] hover:border-[#EC4899] px-5 py-3 text-sm font-bold text-[#1E0A3C] dark:text-white transition-colors shadow-sm"
+              >
+                Read all our reviews on Google
+                <ExternalLink className="h-4 w-4 text-[#EC4899]" />
+              </a>
+
+              <a
+                href="/reviews"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate('/reviews');
+                }}
+                className="inline-flex items-center gap-2 rounded-2xl tidyups-btn-primary px-6 py-3 text-sm font-bold shadow-md"
+              >
+                Read more reviews
+                <ArrowRight className="h-4 w-4" />
+              </a>
+            </div>
+          </div>
+
+          {!googleReviewsLoading && homepageGoogleReviews.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {homepageGoogleReviews.map((review, index) => (
+                <article
+                  key={`${review.authorFirstName}-${review.publishTime || review.relativePublishTimeDescription || index}`}
+                  className="flex flex-col justify-between rounded-3xl border-2 border-fuchsia-100 dark:border-fuchsia-900/60 bg-white dark:bg-[#150B2E] p-6 shadow-sm tidyups-glow-card"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <StarRatingRow rating={review.rating} />
+                      {review.relativePublishTimeDescription && (
+                        <span className="text-xs font-semibold text-slate-500 dark:text-fuchsia-200/75">
+                          {review.relativePublishTimeDescription}
+                        </span>
+                      )}
+                    </div>
+                    {review.text && (
+                      <p className="text-sm text-slate-700 dark:text-fuchsia-100/90 leading-relaxed whitespace-pre-line">
+                        {review.text}
+                      </p>
+                    )}
+                  </div>
+
+                  <footer className="mt-5 pt-4 border-t border-fuchsia-100 dark:border-fuchsia-900/50 flex items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-[#1E0A3C] dark:text-white">
+                      {review.authorFirstName}
+                    </span>
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#9333EA] dark:text-[#F472B6]">
+                      Google Review
+                    </span>
+                  </footer>
+                </article>
+              ))}
+            </div>
+          )}
         </div>
       </section>
     </div>

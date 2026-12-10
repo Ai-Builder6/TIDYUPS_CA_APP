@@ -1090,6 +1090,14 @@ export function getRouteSeoMeta(
         canonicalPath: '/support',
         ogType: 'website',
       };
+    case '/reviews':
+      return {
+        title: 'Customer Reviews — Tidyups Cleaning Service Inc.',
+        description:
+          'Read live verified Google reviews for Tidyups Cleaning Service Inc. in Edmonton, St. Albert, Sherwood Park, Leduc, Beaumont, and surrounding Alberta communities.',
+        canonicalPath: '/reviews',
+        ogType: 'website',
+      };
     case '/faq':
       return {
         title: 'FAQ | Tidyups Cleaning Service Inc — Edmonton Cleaning Questions',
