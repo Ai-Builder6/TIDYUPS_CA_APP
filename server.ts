@@ -8,6 +8,7 @@ import { GoogleGenAI, Type } from '@google/genai';
 import {
   BLOG_POSTS,
   BUSINESS_INFO,
+  FAQ_PAGE_ITEMS,
   findRedirectTarget,
   getRouteSeoMeta,
   normalizePathname,
@@ -131,6 +132,26 @@ function injectRouteSeo(html: string, pathname: string, brandCtx: BrandContext):
       /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i,
       `<meta name="twitter:description" content="${safeDesc}" />`
     );
+
+  if (effectivePath === '/faq') {
+    const faqSchema = {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: FAQ_PAGE_ITEMS.map((item) => ({
+        '@type': 'Question',
+        name: item.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: item.answer,
+        },
+      })),
+    };
+    const jsonLd = JSON.stringify(faqSchema).replace(/</g, '\\u003c');
+    out = out.replace(
+      /<\/head>/i,
+      `    <script id="faqpage-jsonld" type="application/ld+json">${jsonLd}</script>\n  </head>`
+    );
+  }
 
   if (shouldNoIndex && !/<meta\s+name="robots"/i.test(out)) {
     out = out.replace(
@@ -308,6 +329,7 @@ async function startServer() {
         changefreq: 'monthly',
       })),
       { loc: `${baseDomain}/contact`, priority: '0.85', changefreq: 'monthly' },
+      { loc: `${baseDomain}/faq`, priority: '0.85', changefreq: 'monthly' },
       { loc: `${baseDomain}/support`, priority: '0.8', changefreq: 'monthly' },
       { loc: `${baseDomain}/terms`, priority: '0.5', changefreq: 'yearly' },
       { loc: `${baseDomain}/privacy`, priority: '0.5', changefreq: 'yearly' },
@@ -422,6 +444,7 @@ ${urls
       '/',
       '/booking',
       '/contact',
+      '/faq',
       '/support',
       '/privacy',
       '/terms',

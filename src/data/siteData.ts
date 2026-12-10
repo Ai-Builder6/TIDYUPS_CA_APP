@@ -800,6 +800,71 @@ export const BLOG_POSTS: BlogPost[] = [
   },
 ];
 
+export interface PublicFaqItem {
+  id: string;
+  question: string;
+  answer: string;
+}
+
+export const FAQ_PAGE_ITEMS: PublicFaqItem[] = [
+  {
+    id: 'cleaning-services-offered',
+    question: 'What cleaning services do you offer?',
+    answer:
+      'We offer home cleaning, deep cleaning, move-in cleaning, move-out cleaning, commercial and office cleaning, eco-friendly cleaning, disinfecting cleaning, condo building cleaning, and show room cleaning across Edmonton and surrounding areas.',
+  },
+  {
+    id: 'cleaning-cost',
+    question: 'How much does a cleaning cost?',
+    answer:
+      'Every home is different, so we quote each job individually. Your price depends on the size of your home (bedrooms and bathrooms), the type of clean, and its condition. Fill out our booking form with your name, address, phone number, bedrooms and bathrooms, and preferred date, and we will send you an accurate quote — there is no charge for a quote.',
+  },
+  {
+    id: 'how-to-book',
+    question: 'How do I book a cleaning?',
+    answer:
+      'Book online any time on our booking page, or call/text 587-742-2500. Tell us your name, address, phone number, how many bedrooms and bathrooms you have, the type of clean, and the date you would like. We confirm your booking and send your cleaning team at the scheduled time.',
+  },
+  {
+    id: 'whats-included',
+    question: 'What is included in a clean?',
+    answer:
+      'A standard clean covers the kitchens, bathrooms, bedrooms and living areas — surfaces, counters, sinks, toilets, tubs and showers, floors vacuumed and mopped, and dusting throughout. A deep clean goes further into the details: inside appliances, baseboards, and built-up areas. Move-in/move-out cleans are done for empty homes so they are ready for the next person. If you are not sure which one you need, ask us and we will recommend the right clean.',
+  },
+  {
+    id: 'eco-friendly-products',
+    question: 'Are your cleaning products and equipment environmentally friendly?',
+    answer: 'Yes. We use non-toxic, biodegradable, eco-friendly cleaning products.',
+  },
+  {
+    id: 'open-on-weekends',
+    question: 'Are you open on weekends?',
+    answer: 'Yes, we clean on weekends as well. We are open daily from 8:00 AM to 8:00 PM.',
+  },
+  {
+    id: 'areas-served',
+    question: 'Which areas do you serve?',
+    answer:
+      'Edmonton and surrounding areas, including Spruce Grove, St. Albert, Sherwood Park, Leduc, Beaumont, and Windermere.',
+  },
+  {
+    id: 'same-cleaning-team',
+    question: 'Can I request the same cleaning team for each visit?',
+    answer: 'Yes, you can request the same cleaner or team for your regular visits.',
+  },
+  {
+    id: 'how-often-schedule',
+    question: 'How often can I schedule cleaning?',
+    answer:
+      'That is up to you — we offer daily, weekly, bi-weekly, and monthly cleaning services.',
+  },
+  {
+    id: 'commercial-references',
+    question: 'Can you provide references from commercial clients?',
+    answer: 'Yes, we can provide references upon request.',
+  },
+];
+
 export const TESTIMONIALS = [
   {
     name: 'Sarah K.',
@@ -1023,6 +1088,14 @@ export function getRouteSeoMeta(
         description:
           'Need to reschedule, update entry instructions, or request our 24-hour satisfaction re-clean? Open a support ticket with our Edmonton team.',
         canonicalPath: '/support',
+        ogType: 'website',
+      };
+    case '/faq':
+      return {
+        title: 'FAQ | Tidyups Cleaning Service Inc — Edmonton Cleaning Questions',
+        description:
+          "Answers about booking, pricing, what's included, service areas and scheduling with Tidyups Cleaning Service Inc in Edmonton. Open daily 8 AM–8 PM. Call/text 587-742-2500.",
+        canonicalPath: '/faq',
         ogType: 'website',
       };
     case '/terms':

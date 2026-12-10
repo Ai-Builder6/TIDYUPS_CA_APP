@@ -85,7 +85,7 @@ export function Layout({
           </a>
 
           {/* Zone 2: Single-Row Navigation Links */}
-          <nav aria-label="Primary" className="hidden md:flex items-center gap-7">
+          <nav aria-label="Primary" className="hidden md:flex items-center gap-5 lg:gap-7">
             {NAV_LINKS.map((item) => {
               const active =
                 currentPath === item.href ||
@@ -109,8 +109,8 @@ export function Layout({
             })}
           </nav>
 
-          {/* Zone 3: Bright/Dark Toggle + Book Now CTA + Mobile Menu */}
-          <div className="flex shrink-0 items-center gap-2.5">
+          {/* Zone 3: Bright/Dark Toggle + FAQ + Book Now CTA + Mobile Menu */}
+          <div className="flex shrink-0 items-center gap-2.5 sm:gap-3.5">
             <button
               type="button"
               onClick={onToggleTheme}
@@ -129,6 +129,18 @@ export function Layout({
                 </>
               )}
             </button>
+
+            <a
+              href="/faq"
+              onClick={(e) => handleLinkClick(e, '/faq')}
+              className={`hidden md:inline-flex whitespace-nowrap shrink-0 text-sm font-bold transition-colors ${
+                currentPath === '/faq'
+                  ? 'text-[#D946EF] dark:text-[#F472B6] underline decoration-2 underline-offset-4'
+                  : 'text-slate-700 dark:text-fuchsia-100/85 hover:text-[#9333EA] dark:hover:text-[#38BDF8]'
+              }`}
+            >
+              FAQ
+            </a>
 
             <a
               href="/booking"
@@ -187,7 +199,18 @@ export function Layout({
                 Data Deletion Request
               </a>
             </div>
-            <div className="pt-2 border-t border-fuchsia-100 dark:border-fuchsia-900/60 flex items-center justify-between gap-2.5">
+            <div className="pt-2 border-t border-fuchsia-100 dark:border-fuchsia-900/60 flex items-center justify-between gap-2">
+              <a
+                href="/faq"
+                onClick={(e) => handleLinkClick(e, '/faq')}
+                className={`inline-flex items-center justify-center rounded-xl border border-fuchsia-200 dark:border-fuchsia-800 px-3.5 py-2.5 text-sm font-bold transition-colors ${
+                  currentPath === '/faq'
+                    ? 'bg-fuchsia-100 dark:bg-fuchsia-950/70 text-[#D946EF] dark:text-[#F472B6]'
+                    : 'text-[#1E0A3C] dark:text-fuchsia-100 hover:bg-fuchsia-50 dark:hover:bg-fuchsia-950/60'
+                }`}
+              >
+                FAQ
+              </a>
               <a
                 href="/booking"
                 onClick={(e) => handleLinkClick(e, '/booking')}
@@ -354,6 +377,16 @@ export function Layout({
                   >
                     <CalendarCheck className="h-3.5 w-3.5" />
                     Online Booking App (/booking)
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="/faq"
+                    onClick={(e) => handleLinkClick(e, '/faq')}
+                    className="inline-flex items-center gap-1.5 font-extrabold text-[#F9A8D4] hover:text-white underline decoration-2 underline-offset-4 transition-colors"
+                  >
+                    <HelpCircle className="h-3.5 w-3.5" />
+                    FAQ (/faq)
                   </a>
                 </li>
                 <li>
@@ -525,6 +558,14 @@ export function Layout({
               >
                 <Sparkles className="h-3.5 w-3.5 shrink-0" />
                 Book Cleaning
+              </a>
+              <a
+                href="/faq"
+                onClick={(e) => handleLinkClick(e, '/faq')}
+                className="inline-flex items-center gap-1.5 font-extrabold text-[#22D3EE] hover:text-cyan-200 underline decoration-2 underline-offset-4 transition-colors whitespace-nowrap"
+              >
+                <HelpCircle className="h-3.5 w-3.5 shrink-0" />
+                FAQ
               </a>
               <a
                 href="/data-deletion"

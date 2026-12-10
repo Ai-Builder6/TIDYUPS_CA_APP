@@ -20,6 +20,7 @@ import { BlogPostPage } from './pages/BlogPostPage';
 import { BookingPage } from './pages/BookingPage';
 import { ContactPage } from './pages/ContactPage';
 import { SupportPage } from './pages/SupportPage';
+import { FaqPage } from './pages/FaqPage';
 import { LegalPage } from './pages/LegalPage';
 import { DataDeletionPage } from './pages/DataDeletionPage';
 import { SeoMigrationPage } from './pages/SeoMigrationPage';
@@ -134,6 +135,9 @@ export default function App() {
     }
     if (effectivePath === '/support') {
       return <SupportPage onNavigate={navigate} />;
+    }
+    if (effectivePath === '/faq') {
+      return <FaqPage onNavigate={navigate} />;
     }
     if (effectivePath === '/terms' || effectivePath === '/t&c') {
       return <LegalPage mode="terms" onNavigate={navigate} />;
