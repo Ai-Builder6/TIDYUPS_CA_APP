@@ -189,6 +189,10 @@ function cleanCode(value: string, fallbackPrefix: string): string {
 }
 
 export interface BookingFormSettings {
+  voiceAssistantVisible: boolean;
+  frequencyVisible: boolean;
+  areaVisible: boolean;
+  fullNameVisible: boolean;
   fullNameRequired: boolean;
   phoneVisible: boolean;
   phoneRequired: boolean;
@@ -208,9 +212,14 @@ export interface BookingFormSettings {
   notesRequired: boolean;
   propertyDetailsVisible: boolean;
   addOnsVisible: boolean;
+  hiddenAnswerOptions: string[];
 }
 
 export const DEFAULT_BOOKING_FORM_SETTINGS: BookingFormSettings = {
+  voiceAssistantVisible: true,
+  frequencyVisible: true,
+  areaVisible: true,
+  fullNameVisible: true,
   fullNameRequired: true,
   phoneVisible: true,
   phoneRequired: true,
@@ -230,6 +239,7 @@ export const DEFAULT_BOOKING_FORM_SETTINGS: BookingFormSettings = {
   notesRequired: false,
   propertyDetailsVisible: true,
   addOnsVisible: true,
+  hiddenAnswerOptions: [],
 };
 
 export interface BookingDoc {
@@ -704,7 +714,30 @@ export async function saveWorkspaceConfig(
 }
 
 function normalizeBookingFormSettings(raw?: Partial<BookingFormSettings> | null): BookingFormSettings {
+  const rawHidden = Array.isArray(raw?.hiddenAnswerOptions)
+    ? raw.hiddenAnswerOptions
+        .filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+        .slice(0, 40)
+        .map((x) => clampStr(x, 120))
+    : DEFAULT_BOOKING_FORM_SETTINGS.hiddenAnswerOptions;
+
   return {
+    voiceAssistantVisible:
+      typeof raw?.voiceAssistantVisible === 'boolean'
+        ? raw.voiceAssistantVisible
+        : DEFAULT_BOOKING_FORM_SETTINGS.voiceAssistantVisible,
+    frequencyVisible:
+      typeof raw?.frequencyVisible === 'boolean'
+        ? raw.frequencyVisible
+        : DEFAULT_BOOKING_FORM_SETTINGS.frequencyVisible,
+    areaVisible:
+      typeof raw?.areaVisible === 'boolean'
+        ? raw.areaVisible
+        : DEFAULT_BOOKING_FORM_SETTINGS.areaVisible,
+    fullNameVisible:
+      typeof raw?.fullNameVisible === 'boolean'
+        ? raw.fullNameVisible
+        : DEFAULT_BOOKING_FORM_SETTINGS.fullNameVisible,
     fullNameRequired:
       typeof raw?.fullNameRequired === 'boolean'
         ? raw.fullNameRequired
@@ -781,6 +814,7 @@ function normalizeBookingFormSettings(raw?: Partial<BookingFormSettings> | null)
       typeof raw?.addOnsVisible === 'boolean'
         ? raw.addOnsVisible
         : DEFAULT_BOOKING_FORM_SETTINGS.addOnsVisible,
+    hiddenAnswerOptions: rawHidden,
   };
 }
 
@@ -812,6 +846,7 @@ export async function saveBookingFormSettings(settings: BookingFormSettings): Pr
   // Ensure hidden fields can never remain marked as required
   const sanitized: BookingFormSettings = {
     ...normalized,
+    fullNameRequired: normalized.fullNameVisible ? normalized.fullNameRequired : false,
     phoneRequired: normalized.phoneVisible ? normalized.phoneRequired : false,
     emailRequired: normalized.emailVisible ? normalized.emailRequired : false,
     streetAddressRequired: normalized.streetAddressVisible ? normalized.streetAddressRequired : false,

@@ -112,6 +112,7 @@ service cloud.firestore {
           'updatedAt'
         ]) &&
         data.keys().hasOnly([
+          'voiceAssistantVisible', 'frequencyVisible', 'areaVisible', 'fullNameVisible',
           'fullNameRequired',
           'phoneVisible', 'phoneRequired',
           'emailVisible', 'emailRequired',
@@ -122,8 +123,13 @@ service cloud.firestore {
           'entryMethodVisible', 'entryMethodRequired',
           'notesVisible', 'notesRequired',
           'propertyDetailsVisible', 'addOnsVisible',
+          'hiddenAnswerOptions',
           'updatedAt'
         ]) &&
+        (!('voiceAssistantVisible' in data) || data.voiceAssistantVisible is bool) &&
+        (!('frequencyVisible' in data) || data.frequencyVisible is bool) &&
+        (!('areaVisible' in data) || data.areaVisible is bool) &&
+        (!('fullNameVisible' in data) || data.fullNameVisible is bool) &&
         data.fullNameRequired is bool &&
         data.phoneVisible is bool &&
         data.phoneRequired is bool &&
@@ -143,6 +149,7 @@ service cloud.firestore {
         data.notesRequired is bool &&
         data.propertyDetailsVisible is bool &&
         data.addOnsVisible is bool &&
+        (!('hiddenAnswerOptions' in data) || isValidStringList(data.hiddenAnswerOptions, 40)) &&
         data.updatedAt is timestamp;
     }
 
@@ -271,6 +278,7 @@ service cloud.firestore {
         isAdmin() &&
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly([
+          'voiceAssistantVisible', 'frequencyVisible', 'areaVisible', 'fullNameVisible',
           'fullNameRequired',
           'phoneVisible', 'phoneRequired',
           'emailVisible', 'emailRequired',
@@ -281,6 +289,7 @@ service cloud.firestore {
           'entryMethodVisible', 'entryMethodRequired',
           'notesVisible', 'notesRequired',
           'propertyDetailsVisible', 'addOnsVisible',
+          'hiddenAnswerOptions',
           'updatedAt'
         ]);
       allow delete: if isValidId(settingId) && isAdmin();

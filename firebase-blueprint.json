@@ -32,9 +32,13 @@
     },
     "BookingFormSettings": {
       "title": "BookingFormSettings",
-      "description": "Owner-configurable visibility and required toggles for questions on the public /booking form.",
+      "description": "Owner-configurable visibility, required toggles, and answer option toggles for the public /booking form.",
       "type": "object",
       "properties": {
+        "voiceAssistantVisible": { "type": "boolean" },
+        "frequencyVisible": { "type": "boolean" },
+        "areaVisible": { "type": "boolean" },
+        "fullNameVisible": { "type": "boolean" },
         "fullNameRequired": { "type": "boolean" },
         "phoneVisible": { "type": "boolean" },
         "phoneRequired": { "type": "boolean" },
@@ -54,6 +58,7 @@
         "notesRequired": { "type": "boolean" },
         "propertyDetailsVisible": { "type": "boolean" },
         "addOnsVisible": { "type": "boolean" },
+        "hiddenAnswerOptions": { "type": "array", "description": "Up to 40 disabled booking answer option keys." },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [

@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import type { User as FirebaseUser } from 'firebase/auth';
 import {
   Check,
   CheckCircle2,
+  ChevronDown,
   Loader2,
   Mic,
   MicOff,
@@ -18,13 +20,31 @@ import {
   User,
   Plus,
   Minus,
+  SlidersHorizontal,
   Wand2,
+  X,
 } from 'lucide-react';
 import { BOOKING_ADD_ONS, BUSINESS_INFO, SERVICES } from '../data/siteData';
 import { LOCATIONS } from '../data/locationsData';
+import {
+  ARRIVAL_WINDOWS,
+  ENTRY_METHODS,
+  FREQUENCIES,
+  PROPERTY_TYPES,
+  SQFT_BANDS,
+  answerOptionKey,
+} from '../data/bookingOptions';
 import { AddressAutocompleteInput } from '../components/AddressAutocompleteInput';
 import {
+  BookingCalendarPicker,
+  formatReadableDate,
+} from '../components/BookingCalendarPicker';
+import { BookingFormTogglesPanel } from '../components/BookingFormTogglesPanel';
+import {
   DEFAULT_BOOKING_FORM_SETTINGS,
+  initAuth,
+  isVerifiedOwner,
+  saveBookingFormSettings,
   saveBookingToFirestore,
   subscribeBookingFormSettings,
   type BookingFormSettings,
@@ -37,8 +57,14 @@ interface BookingPageProps {
   onToggleTheme: () => void;
 }
 
+interface SpeechRecognitionResultLike {
+  isFinal?: boolean;
+  length: number;
+  [index: number]: { transcript: string };
+}
+
 interface SpeechRecognitionEventLike {
-  results: ArrayLike<ArrayLike<{ transcript: string }>>;
+  results: ArrayLike<SpeechRecognitionResultLike>;
 }
 
 interface SpeechRecognitionLike {
@@ -51,44 +77,6 @@ interface SpeechRecognitionLike {
   start: () => void;
   stop: () => void;
 }
-
-const PROPERTY_TYPES = [
-  'Detached Home',
-  'Townhouse / Duplex',
-  'Condo / Apartment',
-  'Office / Clinic / Showroom',
-];
-
-const SQFT_BANDS = [
-  { id: 'under-1000', label: 'Under 1,000 sq ft' },
-  { id: '1000-1600', label: '1,000 – 1,600 sq ft' },
-  { id: '1600-2400', label: '1,600 – 2,400 sq ft' },
-  { id: '2400-3500', label: '2,400 – 3,500 sq ft' },
-  { id: '3500-plus', label: '3,500+ sq ft' },
-];
-
-const FREQUENCIES = [
-  { id: 'one-time', label: 'One-Time', sub: 'Single visit' },
-  { id: 'weekly', label: 'Weekly', sub: 'Same pro team' },
-  { id: 'bi-weekly', label: 'Bi-Weekly', sub: 'Most popular' },
-  { id: 'monthly', label: 'Monthly', sub: 'Seasonal upkeep' },
-];
-
-const ARRIVAL_WINDOWS = [
-  '8:00 AM – 10:00 AM',
-  '10:00 AM – 12:00 PM',
-  '12:00 PM – 2:00 PM',
-  '2:00 PM – 4:00 PM',
-  '4:00 PM – 6:00 PM',
-  'After-Hours Commercial',
-];
-
-const ENTRY_METHODS = [
-  'Someone will be home',
-  'Door keypad / smart lock',
-  'Lockbox or concierge key',
-  'Call / text 15 mins prior',
-];
 
 const VOICE_EXAMPLES = [
   '3 bed 2 bath deep clean in Beaumont next Friday morning with inside oven',
@@ -114,19 +102,17 @@ export function BookingPage({
     if (qService && SERVICES.some((s) => s.name === qService)) return qService;
     return SERVICES[0].name;
   });
-  const [propertyType, setPropertyType] = useState('Detached Home');
+  const [propertyType, setPropertyType] = useState<string>(PROPERTY_TYPES[0]);
   const [bedrooms, setBedrooms] = useState(3);
   const [bathrooms, setBathrooms] = useState(2);
-  const [sqftBand, setSqftBand] = useState('1000-1600');
-  const [frequency, setFrequency] = useState('one-time');
-  const [preferredDate, setPreferredDate] = useState(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 2);
-    return d.toISOString().split('T')[0];
-  });
-  const [arrivalWindow, setArrivalWindow] = useState(ARRIVAL_WINDOWS[0]);
-  const [entryMethod, setEntryMethod] = useState(ENTRY_METHODS[0]);
+  const [sqftBand, setSqftBand] = useState<string>(SQFT_BANDS[1].id);
+  const [frequency, setFrequency] = useState<string>(FREQUENCIES[0].id);
+  // Default empty string -> automatically resolves to ASAP unless customer picks a calendar date
+  const [preferredDate, setPreferredDate] = useState<string>('');
+  const [arrivalWindow, setArrivalWindow] = useState<string>(ARRIVAL_WINDOWS[0]);
+  const [entryMethod, setEntryMethod] = useState<string>(ENTRY_METHODS[0]);
   const [selectedAddOns, setSelectedAddOns] = useState<string[]>([]);
+  const [addOnsExpanded, setAddOnsExpanded] = useState(false);
   const [streetAddress, setStreetAddress] = useState('');
   const [addressAutoFilled, setAddressAutoFilled] = useState(false);
   const [area, setArea] = useState(() => {
@@ -145,20 +131,113 @@ export function BookingPage({
     DEFAULT_BOOKING_FORM_SETTINGS
   );
 
-  useEffect(() => {
-    const unsub = subscribeBookingFormSettings((nextSettings) => {
-      setFormSettings(nextSettings);
-    });
-    return () => unsub();
-  }, []);
+  // Subtle Owner-Only Quick Customize Drawer (invisible to regular visitors)
+  const [authUser, setAuthUser] = useState<FirebaseUser | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [draftSettings, setDraftSettings] = useState<BookingFormSettings>(
+    DEFAULT_BOOKING_FORM_SETTINGS
+  );
+  const [settingsDirty, setSettingsDirty] = useState(false);
+  const [settingsSaving, setSettingsSaving] = useState(false);
+  const [settingsStatus, setSettingsStatus] = useState<string | null>(null);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
 
-  // Voice & natural-language assistant state
+  useEffect(() => {
+    const unsubSettings = subscribeBookingFormSettings((nextSettings) => {
+      setFormSettings(nextSettings);
+      setDraftSettings((prev) => (settingsDirty ? prev : nextSettings));
+    });
+    const unsubAuth = initAuth(
+      (user) => setAuthUser(user),
+      () => setAuthUser(null)
+    );
+    return () => {
+      unsubSettings();
+      unsubAuth();
+    };
+  }, [settingsDirty]);
+
+  const ownerCanCustomize = isVerifiedOwner(authUser);
+
+  const hiddenSet = useMemo(
+    () => new Set(formSettings.hiddenAnswerOptions ?? []),
+    [formSettings.hiddenAnswerOptions]
+  );
+
+  const activeFrequencies = useMemo(() => {
+    const filtered = FREQUENCIES.filter(
+      (f) => !hiddenSet.has(answerOptionKey('freq', f.id))
+    );
+    return filtered.length > 0 ? filtered : FREQUENCIES;
+  }, [hiddenSet]);
+
+  const activePropertyTypes = useMemo(() => {
+    const filtered = PROPERTY_TYPES.filter(
+      (p) => !hiddenSet.has(answerOptionKey('property', p))
+    );
+    return filtered.length > 0 ? filtered : PROPERTY_TYPES;
+  }, [hiddenSet]);
+
+  const activeArrivalWindows = useMemo(() => {
+    const filtered = ARRIVAL_WINDOWS.filter(
+      (w) => !hiddenSet.has(answerOptionKey('window', w))
+    );
+    return filtered.length > 0 ? filtered : ARRIVAL_WINDOWS;
+  }, [hiddenSet]);
+
+  const activeEntryMethods = useMemo(() => {
+    const filtered = ENTRY_METHODS.filter(
+      (m) => !hiddenSet.has(answerOptionKey('entry', m))
+    );
+    return filtered.length > 0 ? filtered : ENTRY_METHODS;
+  }, [hiddenSet]);
+
+  const activeAddOns = useMemo(
+    () =>
+      BOOKING_ADD_ONS.filter(
+        (a) => !hiddenSet.has(answerOptionKey('addon', a.id))
+      ),
+    [hiddenSet]
+  );
+
+  // Ensure selected defaults remain within active options when owner hides one
+  useEffect(() => {
+    if (!activeFrequencies.some((f) => f.id === frequency)) {
+      setFrequency(activeFrequencies[0].id);
+    }
+    if (!activePropertyTypes.some((p) => p === propertyType)) {
+      setPropertyType(activePropertyTypes[0]);
+    }
+    if (!activeArrivalWindows.some((w) => w === arrivalWindow)) {
+      setArrivalWindow(activeArrivalWindows[0]);
+    }
+    if (!activeEntryMethods.some((m) => m === entryMethod)) {
+      setEntryMethod(activeEntryMethods[0]);
+    }
+  }, [
+    activeFrequencies,
+    activePropertyTypes,
+    activeArrivalWindows,
+    activeEntryMethods,
+    frequency,
+    propertyType,
+    arrivalWindow,
+    entryMethod,
+  ]);
+
+  // Continuous Voice & natural-language assistant state
   const [voiceInput, setVoiceInput] = useState('');
   const [isListening, setIsListening] = useState(false);
   const [isParsing, setIsParsing] = useState(false);
   const [assistantReply, setAssistantReply] = useState<string | null>(null);
   const [voiceError, setVoiceError] = useState<string | null>(null);
+
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const userStoppedMicRef = useRef(true);
+  const accumulatedTranscriptRef = useRef('');
+  const cycleFinalRef = useRef('');
+  const latestTranscriptRef = useRef('');
+  const micRestartTimerRef = useRef<number | null>(null);
 
   // Submission state
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -176,7 +255,15 @@ export function BookingPage({
 
   useEffect(() => {
     return () => {
-      recognitionRef.current?.stop();
+      userStoppedMicRef.current = true;
+      if (micRestartTimerRef.current !== null) {
+        window.clearTimeout(micRestartTimerRef.current);
+      }
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore cleanup stop errors
+      }
     };
   }, []);
 
@@ -203,7 +290,7 @@ export function BookingPage({
             bedrooms,
             bathrooms,
             area,
-            preferredDate,
+            preferredDate: preferredDate || 'ASAP',
             arrivalWindow,
           },
         }),
@@ -216,7 +303,10 @@ export function BookingPage({
       if (data.serviceName && SERVICES.some((s) => s.name === data.serviceName)) {
         setService(data.serviceName);
       }
-      if (data.propertyType && PROPERTY_TYPES.includes(data.propertyType)) {
+      if (
+        data.propertyType &&
+        activePropertyTypes.includes(data.propertyType as (typeof PROPERTY_TYPES)[number])
+      ) {
         setPropertyType(data.propertyType);
       }
       if (typeof data.bedrooms === 'number' && data.bedrooms > 0) {
@@ -228,16 +318,22 @@ export function BookingPage({
       if (data.sqftBand && SQFT_BANDS.some((b) => b.id === data.sqftBand)) {
         setSqftBand(data.sqftBand);
       }
-      if (data.frequency && FREQUENCIES.some((f) => f.id === data.frequency)) {
+      if (data.frequency && activeFrequencies.some((f) => f.id === data.frequency)) {
         setFrequency(data.frequency);
       }
       if (data.preferredDate && /^\d{4}-\d{2}-\d{2}$/.test(data.preferredDate)) {
         setPreferredDate(data.preferredDate);
       }
-      if (data.arrivalWindow && ARRIVAL_WINDOWS.includes(data.arrivalWindow)) {
+      if (
+        data.arrivalWindow &&
+        activeArrivalWindows.includes(data.arrivalWindow as (typeof ARRIVAL_WINDOWS)[number])
+      ) {
         setArrivalWindow(data.arrivalWindow);
       }
-      if (data.entryMethod && ENTRY_METHODS.includes(data.entryMethod)) {
+      if (
+        data.entryMethod &&
+        activeEntryMethods.includes(data.entryMethod as (typeof ENTRY_METHODS)[number])
+      ) {
         setEntryMethod(data.entryMethod);
       }
       if (data.fullName) setFullName(data.fullName);
@@ -250,7 +346,7 @@ export function BookingPage({
       if (data.postalCode) setPostalCode(data.postalCode.toUpperCase());
       if (Array.isArray(data.addOnIds) && data.addOnIds.length > 0) {
         const validIds = data.addOnIds.filter((id: string) =>
-          BOOKING_ADD_ONS.some((a) => a.id === id)
+          activeAddOns.some((a) => a.id === id)
         );
         if (validIds.length > 0) {
           setSelectedAddOns((prev) => Array.from(new Set([...prev, ...validIds])));
@@ -263,6 +359,8 @@ export function BookingPage({
         setAssistantReply(data.assistantReply);
       }
       setVoiceInput('');
+      accumulatedTranscriptRef.current = '';
+      latestTranscriptRef.current = '';
     } catch (err) {
       setVoiceError(err instanceof Error ? err.message : 'Unable to parse booking request.');
     } finally {
@@ -270,11 +368,30 @@ export function BookingPage({
     }
   };
 
+  const stopVoiceMicAndFill = (autoParse = true) => {
+    userStoppedMicRef.current = true;
+    if (micRestartTimerRef.current !== null) {
+      window.clearTimeout(micRestartTimerRef.current);
+      micRestartTimerRef.current = null;
+    }
+    try {
+      recognitionRef.current?.stop();
+    } catch {
+      // ignore if already stopped
+    }
+    recognitionRef.current = null;
+    setIsListening(false);
+
+    const captured = latestTranscriptRef.current.trim() || voiceInput.trim();
+    if (autoParse && captured) {
+      void applyParsedBooking(captured);
+    }
+  };
+
   const toggleVoiceMic = () => {
     setVoiceError(null);
     if (isListening) {
-      recognitionRef.current?.stop();
-      setIsListening(false);
+      stopVoiceMicAndFill(true);
       return;
     }
 
@@ -297,59 +414,160 @@ export function BookingPage({
 
     const recognition = new SpeechCtor();
     recognition.lang = 'en-CA';
-    recognition.interimResults = false;
-    recognition.continuous = false;
+    recognition.interimResults = true;
+    recognition.continuous = true;
+
+    userStoppedMicRef.current = false;
+    accumulatedTranscriptRef.current = voiceInput.trim();
+    cycleFinalRef.current = '';
+    latestTranscriptRef.current = voiceInput.trim();
 
     recognition.onresult = (event) => {
-      const transcript = event.results?.[0]?.[0]?.transcript || '';
-      if (transcript) {
-        setVoiceInput(transcript);
-        void applyParsedBooking(transcript);
+      let cycleFinal = '';
+      let cycleInterim = '';
+      for (let i = 0; i < event.results.length; i++) {
+        const res = event.results[i];
+        const piece = res?.[0]?.transcript || '';
+        if (!piece) continue;
+        if (res.isFinal) {
+          cycleFinal += `${piece} `;
+        } else {
+          cycleInterim += `${piece} `;
+        }
+      }
+      cycleFinalRef.current = cycleFinal.trim();
+      const combined = [
+        accumulatedTranscriptRef.current,
+        cycleFinalRef.current,
+        cycleInterim.trim(),
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .trim();
+
+      if (combined) {
+        latestTranscriptRef.current = combined;
+        setVoiceInput(combined);
       }
     };
-    recognition.onerror = () => {
+
+    recognition.onerror = (event) => {
+      const code = event?.error || '';
+      // Ignore normal silence/pause interruptions so continuous dictation keeps running
+      if (code === 'no-speech' || code === 'aborted') {
+        return;
+      }
+      userStoppedMicRef.current = true;
       setIsListening(false);
-      setVoiceError(
-        'Microphone could not capture audio. Please allow microphone access or type your details.'
-      );
+      if (code === 'not-allowed' || code === 'service-not-allowed') {
+        setVoiceError(
+          'Microphone permission was denied. Allow microphone access in your browser bar or type your details below.'
+        );
+      } else if (code === 'audio-capture') {
+        setVoiceError('No working microphone was detected on this device.');
+      } else {
+        setVoiceError(
+          'Microphone connection interrupted. You can keep typing or tap Speak Booking again.'
+        );
+      }
     };
+
     recognition.onend = () => {
-      setIsListening(false);
+      // Save whatever finalized words came from this browser cycle
+      if (cycleFinalRef.current) {
+        accumulatedTranscriptRef.current = [
+          accumulatedTranscriptRef.current,
+          cycleFinalRef.current,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .trim();
+        cycleFinalRef.current = '';
+      }
+
+      // Auto-restart seamlessly if the user did NOT tap Stop (prevents ~2s mobile/Chrome cutoffs)
+      if (!userStoppedMicRef.current) {
+        micRestartTimerRef.current = window.setTimeout(() => {
+          if (userStoppedMicRef.current) return;
+          try {
+            recognition.start();
+          } catch {
+            setIsListening(false);
+            userStoppedMicRef.current = true;
+          }
+        }, 120);
+      } else {
+        setIsListening(false);
+      }
     };
 
     recognitionRef.current = recognition;
     setIsListening(true);
-    recognition.start();
+    try {
+      recognition.start();
+    } catch {
+      userStoppedMicRef.current = true;
+      setIsListening(false);
+      setVoiceError('Could not start microphone. Please try again or type your request.');
+    }
+  };
+
+  const handleSaveDrawerSettings = async () => {
+    setSettingsSaving(true);
+    setSettingsStatus(null);
+    setSettingsError(null);
+    try {
+      await saveBookingFormSettings(draftSettings);
+      setSettingsDirty(false);
+      setSettingsStatus('Saved! Your /booking page questions updated live.');
+    } catch (err) {
+      setSettingsError(err instanceof Error ? err.message : 'Unable to save toggles.');
+    } finally {
+      setSettingsSaving(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
+
+    if (formSettings.preferredDateVisible && formSettings.preferredDateRequired && !preferredDate) {
+      setSubmitError('Please select a preferred cleaning date on the calendar.');
+      return;
+    }
+
     setIsSubmitting(true);
 
     const selectedAddOnLabels = selectedAddOns
       .map((id) => BOOKING_ADD_ONS.find((a) => a.id === id)?.label)
       .filter((v): v is string => Boolean(v));
-    const freqLabel = FREQUENCIES.find((f) => f.id === frequency)?.label ?? 'One-Time';
+    const freqLabel = formSettings.frequencyVisible
+      ? FREQUENCIES.find((f) => f.id === frequency)?.label ?? 'One-Time'
+      : 'One-Time';
 
     try {
+      const effectiveName = formSettings.fullNameVisible ? fullName.trim() : '';
       const effectiveEmail = formSettings.emailVisible ? email.trim() : '';
       const effectivePhone = formSettings.phoneVisible ? phone.trim() : '';
       const effectiveStreet = formSettings.streetAddressVisible ? streetAddress.trim() : '';
       const effectivePostal = formSettings.postalCodeVisible ? postalCode.trim().toUpperCase() : '';
-      const effectiveDate = formSettings.preferredDateVisible ? preferredDate : '';
+      // Automatically uses 'ASAP' if customer leaves calendar untouched
+      const effectiveDate = formSettings.preferredDateVisible
+        ? preferredDate.trim() || 'ASAP'
+        : 'ASAP';
       const effectiveWindow = formSettings.arrivalWindowVisible ? arrivalWindow : '';
       const effectiveEntry = formSettings.entryMethodVisible ? entryMethod : '';
       const effectiveNotes = formSettings.notesVisible ? notes.trim() : '';
+      const effectiveArea = formSettings.areaVisible ? area : 'Edmonton';
 
       const res = await fetch('/api/booking', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          fullName: fullName.trim(),
+          fullName: effectiveName,
           email: effectiveEmail,
           phone: effectivePhone,
-          area,
+          area: effectiveArea,
           service,
           preferredDate: effectiveDate,
           arrivalWindow: effectiveWindow,
@@ -364,7 +582,7 @@ export function BookingPage({
           addOns: formSettings.addOnsVisible ? selectedAddOnLabels : [],
           notes: effectiveNotes,
           requiredFields: {
-            fullName: formSettings.fullNameRequired,
+            fullName: formSettings.fullNameVisible && formSettings.fullNameRequired,
             phone: formSettings.phoneVisible && formSettings.phoneRequired,
             email: formSettings.emailVisible && formSettings.emailRequired,
             streetAddress: formSettings.streetAddressVisible && formSettings.streetAddressRequired,
@@ -383,10 +601,10 @@ export function BookingPage({
       try {
         await saveBookingToFirestore({
           confirmationCode: data.confirmationCode,
-          fullName: fullName.trim(),
+          fullName: effectiveName,
           email: effectiveEmail,
           phone: effectivePhone,
-          area,
+          area: effectiveArea,
           service,
           preferredDate: effectiveDate,
           arrivalWindow: effectiveWindow,
@@ -408,11 +626,11 @@ export function BookingPage({
       setConfirmation({
         confirmationCode: data.confirmationCode,
         service,
-        area,
-        streetAddress,
-        postalCode,
-        preferredDate,
-        arrivalWindow,
+        area: effectiveArea,
+        streetAddress: effectiveStreet,
+        postalCode: effectivePostal,
+        preferredDate: effectiveDate,
+        arrivalWindow: effectiveWindow,
         frequencyLabel: freqLabel,
       });
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -473,7 +691,10 @@ export function BookingPage({
               <div className="flex justify-between gap-4">
                 <span className="text-slate-500 dark:text-fuchsia-300/75">Date &amp; Window</span>
                 <span className="font-medium text-[#1E0A3C] dark:text-white text-right">
-                  {confirmation.preferredDate} · {confirmation.arrivalWindow}
+                  {confirmation.preferredDate === 'ASAP'
+                    ? 'ASAP'
+                    : formatReadableDate(confirmation.preferredDate)}
+                  {confirmation.arrivalWindow ? ` · ${confirmation.arrivalWindow}` : ''}
                 </span>
               </div>
               <div className="flex justify-between gap-4 border-t border-fuchsia-200/70 dark:border-fuchsia-800/70 pt-2.5">
@@ -506,8 +727,28 @@ export function BookingPage({
     );
   }
 
-  const currentFreqLabel = FREQUENCIES.find((f) => f.id === frequency)?.label ?? 'One-Time';
+  const currentFreqLabel =
+    FREQUENCIES.find((f) => f.id === frequency)?.label ?? 'One-Time';
   const currentSqftLabel = SQFT_BANDS.find((b) => b.id === sqftBand)?.label ?? '';
+
+  const showContactSection =
+    formSettings.fullNameVisible ||
+    formSettings.phoneVisible ||
+    formSettings.emailVisible ||
+    formSettings.notesVisible;
+
+  const showScheduleSection =
+    formSettings.preferredDateVisible ||
+    formSettings.arrivalWindowVisible ||
+    formSettings.entryMethodVisible ||
+    formSettings.streetAddressVisible ||
+    formSettings.areaVisible ||
+    formSettings.postalCodeVisible;
+
+  const stepNumProperty = 2;
+  const stepNumSchedule = 2 + (formSettings.propertyDetailsVisible ? 1 : 0);
+  const stepNumContact =
+    stepNumSchedule + (showScheduleSection ? 1 : 0);
 
   return (
     <div className="pb-16">
@@ -537,8 +778,25 @@ export function BookingPage({
               </div>
             </div>
 
-            {/* Signature Bright / Dark Switch Toggle Pill */}
-            <div className="flex shrink-0 items-center gap-3 self-start lg:self-center">
+            {/* Right Controls: Owner-only Quick Toggles + Bright / Dark Switch */}
+            <div className="flex flex-wrap shrink-0 items-center gap-2.5 self-start lg:self-center">
+              {ownerCanCustomize && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraftSettings(formSettings);
+                    setSettingsDirty(false);
+                    setSettingsStatus(null);
+                    setSettingsError(null);
+                    setDrawerOpen(true);
+                  }}
+                  className="inline-flex items-center gap-2 rounded-full bg-white text-[#7C3AED] hover:bg-fuchsia-50 px-4 py-2 text-xs font-extrabold shadow-lg transition-all cursor-pointer"
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5 text-[#EC4899]" />
+                  Customize Questions
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={onToggleTheme}
@@ -560,93 +818,115 @@ export function BookingPage({
             </div>
           </div>
 
-          {/* Embedded Voice & Natural-Language Auto-Fill Panel */}
-          <div className="mt-7 rounded-2xl bg-white/15 dark:bg-[#0D0522]/75 backdrop-blur-md border border-white/30 dark:border-fuchsia-500/40 p-4 sm:p-5 shadow-xl">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-cyan-100">
-                <Wand2 className="h-4 w-4 text-amber-300" />
-                Voice-Active &amp; Smart Auto-Fill Assistant
-              </span>
-              <span className="text-[11px] font-medium text-pink-100/90">
-                Tap mic or try an instant prompt below
-              </span>
-            </div>
+          {/* Embedded Continuous Voice & Natural-Language Auto-Fill Panel */}
+          {formSettings.voiceAssistantVisible && (
+            <div className="mt-7 rounded-2xl bg-white/15 dark:bg-[#0D0522]/75 backdrop-blur-md border border-white/30 dark:border-fuchsia-500/40 p-4 sm:p-5 shadow-xl">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-cyan-100">
+                  <Wand2 className="h-4 w-4 text-amber-300" />
+                  Voice-Active &amp; Smart Auto-Fill Assistant
+                </span>
+                <span className="text-[11px] font-medium text-pink-100/90">
+                  {isListening
+                    ? 'Mic stays open while you speak — tap Stop & Auto-Fill when finished'
+                    : 'Tap mic or try an instant prompt below'}
+                </span>
+              </div>
 
-            <div className="flex flex-col sm:flex-row gap-3">
-              <button
-                type="button"
-                onClick={toggleVoiceMic}
-                className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold shadow-lg transition-all cursor-pointer ${
-                  isListening
-                    ? 'bg-rose-500 text-white voice-pulse'
-                    : 'bg-white text-[#9333EA] hover:bg-pink-50'
-                }`}
-              >
-                {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4 text-[#EC4899]" />}
-                {isListening ? 'Listening... Tap to Stop' : 'Speak Booking'}
-              </button>
-
-              <div className="relative flex-1 flex gap-2">
-                <input
-                  type="text"
-                  value={voiceInput}
-                  onChange={(e) => setVoiceInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      void applyParsedBooking(voiceInput);
-                    }
-                  }}
-                  placeholder='e.g. "3 bed 2 bath deep clean in Beaumont next Tuesday morning with inside oven"'
-                  className="w-full rounded-xl border border-white/40 bg-white/95 dark:bg-[#170C30] px-4 py-3 text-sm text-[#1E0A3C] dark:text-white placeholder:text-slate-500 dark:placeholder:text-fuchsia-300/60 focus:border-cyan-300 focus:outline-none"
-                />
+              <div className="flex flex-col sm:flex-row gap-3">
                 <button
                   type="button"
-                  disabled={isParsing || !voiceInput.trim()}
-                  onClick={() => void applyParsedBooking(voiceInput)}
-                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#06B6D4] hover:bg-[#0891B2] disabled:opacity-50 px-5 py-3 text-sm font-bold text-white shadow-md transition-colors cursor-pointer"
+                  onClick={toggleVoiceMic}
+                  className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold shadow-lg transition-all cursor-pointer ${
+                    isListening
+                      ? 'bg-rose-500 text-white voice-pulse'
+                      : 'bg-white text-[#9333EA] hover:bg-pink-50'
+                  }`}
                 >
-                  {isParsing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                  Auto-Fill
+                  {isListening ? (
+                    <MicOff className="h-4 w-4" />
+                  ) : (
+                    <Mic className="h-4 w-4 text-[#EC4899]" />
+                  )}
+                  {isListening ? 'Listening... Stop & Auto-Fill' : 'Speak Booking'}
                 </button>
-              </div>
-            </div>
 
-            {/* One-tap example chips */}
-            <div className="mt-3 flex flex-wrap gap-2">
-              {VOICE_EXAMPLES.map((sample) => (
-                <button
-                  key={sample}
-                  type="button"
-                  disabled={isParsing}
-                  onClick={() => {
-                    setVoiceInput(sample);
-                    void applyParsedBooking(sample);
-                  }}
-                  className="rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 px-3 py-1.5 text-[11px] font-medium text-white text-left transition-colors cursor-pointer"
-                >
-                  “{sample}”
-                </button>
-              ))}
-            </div>
-
-            {assistantReply && (
-              <div className="mt-3 rounded-xl bg-white dark:bg-[#1C0F3A] text-[#1E0A3C] dark:text-fuchsia-100 px-4 py-2.5 text-sm font-semibold shadow-sm border border-fuchsia-200 dark:border-fuchsia-700 flex items-center gap-2">
-                <Sparkles className="h-4 w-4 shrink-0 text-[#EC4899]" />
-                <span>{assistantReply}</span>
+                <div className="relative flex-1 flex gap-2">
+                  <input
+                    type="text"
+                    value={voiceInput}
+                    onChange={(e) => setVoiceInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        if (isListening) {
+                          stopVoiceMicAndFill(true);
+                        } else {
+                          void applyParsedBooking(voiceInput);
+                        }
+                      }
+                    }}
+                    placeholder='e.g. "3 bed 2 bath deep clean in Beaumont next Tuesday morning with inside oven"'
+                    className="w-full rounded-xl border border-white/40 bg-white/95 dark:bg-[#170C30] px-4 py-3 text-sm text-[#1E0A3C] dark:text-white placeholder:text-slate-500 dark:placeholder:text-fuchsia-300/60 focus:border-cyan-300 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={isParsing || !voiceInput.trim()}
+                    onClick={() => {
+                      if (isListening) {
+                        stopVoiceMicAndFill(true);
+                      } else {
+                        void applyParsedBooking(voiceInput);
+                      }
+                    }}
+                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#06B6D4] hover:bg-[#0891B2] disabled:opacity-50 px-5 py-3 text-sm font-bold text-white shadow-md transition-colors cursor-pointer"
+                  >
+                    {isParsing ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Send className="h-4 w-4" />
+                    )}
+                    Auto-Fill
+                  </button>
+                </div>
               </div>
-            )}
-            {voiceError && (
-              <p className="mt-2.5 text-xs font-semibold text-amber-200">{voiceError}</p>
-            )}
-          </div>
+
+              {/* One-tap example chips */}
+              <div className="mt-3 flex flex-wrap gap-2">
+                {VOICE_EXAMPLES.map((sample) => (
+                  <button
+                    key={sample}
+                    type="button"
+                    disabled={isParsing}
+                    onClick={() => {
+                      setVoiceInput(sample);
+                      void applyParsedBooking(sample);
+                    }}
+                    className="rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 px-3 py-1.5 text-[11px] font-medium text-white text-left transition-colors cursor-pointer"
+                  >
+                    “{sample}”
+                  </button>
+                ))}
+              </div>
+
+              {assistantReply && (
+                <div className="mt-3 rounded-xl bg-white dark:bg-[#1C0F3A] text-[#1E0A3C] dark:text-fuchsia-100 px-4 py-2.5 text-sm font-semibold shadow-sm border border-fuchsia-200 dark:border-fuchsia-700 flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 shrink-0 text-[#EC4899]" />
+                  <span>{assistantReply}</span>
+                </div>
+              )}
+              {voiceError && (
+                <p className="mt-2.5 text-xs font-semibold text-amber-200">{voiceError}</p>
+              )}
+            </div>
+          )}
         </div>
       </section>
 
       {/* Main Vibrant Form & Sticky Summary */}
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-10">
         <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left Column: 5 Color-Coded Interactive Steps */}
+          {/* Left Column: Clean Steps (Extra Care Add-Ons moved last & muted) */}
           <div className="lg:col-span-8 space-y-6">
             {/* Step 1: Service & Cleaning Frequency */}
             <section className="overflow-hidden rounded-3xl border-2 border-purple-200 dark:border-purple-700/60 bg-white dark:bg-[#150B2E] shadow-sm tidyups-glow-card">
@@ -658,7 +938,7 @@ export function BookingPage({
                   </span>
                   <div>
                     <h2 className="font-display text-xl font-bold text-[#1E0A3C] dark:text-white">
-                      Choose Your Cleaning Service &amp; Frequency
+                      Choose Your Cleaning Service{formSettings.frequencyVisible ? ' & Frequency' : ''}
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-fuchsia-200/75">
                       Select from all 16 Greater Edmonton residential, move-out, and commercial packages
@@ -687,37 +967,39 @@ export function BookingPage({
                   </select>
                 </div>
 
-                <div>
-                  <span className="block text-xs font-bold uppercase tracking-wider text-[#9333EA] dark:text-[#F472B6] mb-2">
-                    How Often?
-                  </span>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    {FREQUENCIES.map((freq) => {
-                      const active = frequency === freq.id;
-                      return (
-                        <button
-                          key={freq.id}
-                          type="button"
-                          onClick={() => setFrequency(freq.id)}
-                          className={`rounded-2xl border-2 px-3.5 py-3 text-left transition-all cursor-pointer ${
-                            active
-                              ? 'border-[#EC4899] bg-gradient-to-br from-[#EC4899] to-[#9333EA] text-white shadow-md'
-                              : 'border-fuchsia-100 dark:border-fuchsia-900/70 bg-fuchsia-50/40 dark:bg-[#1B0E38] text-[#1E0A3C] dark:text-fuchsia-100 hover:border-[#D946EF]'
-                          }`}
-                        >
-                          <span className="block text-sm font-bold">{freq.label}</span>
-                          <span
-                            className={`block text-[11px] mt-0.5 ${
-                              active ? 'text-pink-100' : 'text-slate-500 dark:text-fuchsia-300/70'
+                {formSettings.frequencyVisible && (
+                  <div>
+                    <span className="block text-xs font-bold uppercase tracking-wider text-[#9333EA] dark:text-[#F472B6] mb-2">
+                      How Often?
+                    </span>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      {activeFrequencies.map((freq) => {
+                        const active = frequency === freq.id;
+                        return (
+                          <button
+                            key={freq.id}
+                            type="button"
+                            onClick={() => setFrequency(freq.id)}
+                            className={`rounded-2xl border-2 px-3.5 py-3 text-left transition-all cursor-pointer ${
+                              active
+                                ? 'border-[#EC4899] bg-gradient-to-br from-[#EC4899] to-[#9333EA] text-white shadow-md'
+                                : 'border-fuchsia-100 dark:border-fuchsia-900/70 bg-fuchsia-50/40 dark:bg-[#1B0E38] text-[#1E0A3C] dark:text-fuchsia-100 hover:border-[#D946EF]'
                             }`}
                           >
-                            {freq.sub}
-                          </span>
-                        </button>
-                      );
-                    })}
+                            <span className="block text-sm font-bold">{freq.label}</span>
+                            <span
+                              className={`block text-[11px] mt-0.5 ${
+                                active ? 'text-pink-100' : 'text-slate-500 dark:text-fuchsia-300/70'
+                              }`}
+                            >
+                              {freq.sub}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             </section>
 
@@ -728,7 +1010,7 @@ export function BookingPage({
                 <div className="p-6 sm:p-7 space-y-5">
                   <div className="flex items-center gap-3">
                     <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#EC4899] to-[#F43F5E] text-sm font-bold text-white shadow-sm">
-                      2
+                      {stepNumProperty}
                     </span>
                     <div>
                       <h2 className="font-display text-xl font-bold text-[#1E0A3C] dark:text-white">
@@ -745,7 +1027,7 @@ export function BookingPage({
                       Property Type
                     </span>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                      {PROPERTY_TYPES.map((pt) => {
+                      {activePropertyTypes.map((pt) => {
                         const active = propertyType === pt;
                         return (
                           <button
@@ -849,398 +1131,435 @@ export function BookingPage({
               </section>
             )}
 
-            {/* Step 3: Extra Care Add-Ons (Zero Prices) */}
-            {formSettings.addOnsVisible && (
-              <section className="overflow-hidden rounded-3xl border-2 border-cyan-200 dark:border-cyan-700/60 bg-white dark:bg-[#150B2E] shadow-sm tidyups-glow-card">
-                <div className="h-1.5 bg-gradient-to-r from-[#06B6D4] via-[#8B5CF6] to-[#EC4899]" />
-                <div className="p-6 sm:p-7 space-y-4">
+            {/* Step 3: Schedule Calendar (Auto-ASAP) & Alberta Address Autocomplete */}
+            {showScheduleSection && (
+              <section className="overflow-hidden rounded-3xl border-2 border-fuchsia-200 dark:border-fuchsia-700/60 bg-white dark:bg-[#150B2E] shadow-sm tidyups-glow-card">
+                <div className="h-1.5 bg-gradient-to-r from-[#D946EF] to-[#7C3AED]" />
+                <div className="p-6 sm:p-7 space-y-5">
                   <div className="flex items-center gap-3">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#06B6D4] to-[#7C3AED] text-sm font-bold text-white shadow-sm">
-                      {formSettings.propertyDetailsVisible ? 3 : 2}
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#D946EF] to-[#7C3AED] text-sm font-bold text-white shadow-sm">
+                      {stepNumSchedule}
                     </span>
                     <div>
                       <h2 className="font-display text-xl font-bold text-[#1E0A3C] dark:text-white">
-                        Extra Care Add-Ons
+                        Schedule &amp; Service Address
                       </h2>
                       <p className="text-xs text-slate-500 dark:text-fuchsia-200/75">
-                        Select any specialty extras to include in your custom quote
+                        Pick a calendar day below or leave untouched for automatic ASAP scheduling
                       </p>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {BOOKING_ADD_ONS.map((addon) => {
-                      const active = selectedAddOns.includes(addon.id);
-                      return (
-                        <button
-                          key={addon.id}
-                          type="button"
-                          onClick={() => toggleAddOn(addon.id)}
-                          className={`text-left rounded-2xl border-2 p-3.5 transition-all cursor-pointer ${
-                            active
-                              ? 'border-[#EC4899] bg-gradient-to-br from-fuchsia-50 to-pink-50 dark:from-fuchsia-950/70 dark:to-pink-950/60 shadow-sm'
-                              : 'border-fuchsia-100 dark:border-fuchsia-900/60 bg-[#FFF9FE] dark:bg-[#1B0E38] hover:border-[#A855F7]'
+                  {(formSettings.preferredDateVisible ||
+                    formSettings.arrivalWindowVisible ||
+                    formSettings.entryMethodVisible) && (
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                      {formSettings.preferredDateVisible && (
+                        <div
+                          className={
+                            formSettings.arrivalWindowVisible || formSettings.entryMethodVisible
+                              ? 'lg:col-span-7'
+                              : 'lg:col-span-12'
+                          }
+                        >
+                          <span className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5">
+                            Preferred Date Calendar{' '}
+                            {formSettings.preferredDateRequired ? (
+                              <span className="text-[#EC4899]">*</span>
+                            ) : (
+                              <span className="font-normal text-slate-400">
+                                (Optional — defaults to ASAP)
+                              </span>
+                            )}
+                          </span>
+                          <BookingCalendarPicker
+                            value={preferredDate}
+                            required={formSettings.preferredDateRequired}
+                            onChange={setPreferredDate}
+                          />
+                        </div>
+                      )}
+
+                      {(formSettings.arrivalWindowVisible || formSettings.entryMethodVisible) && (
+                        <div
+                          className={`space-y-4 ${
+                            formSettings.preferredDateVisible ? 'lg:col-span-5' : 'lg:col-span-12 grid grid-cols-1 sm:grid-cols-2 gap-4 space-y-0'
                           }`}
                         >
-                          <div className="flex items-start justify-between gap-2">
-                            <span className="text-xs font-bold text-[#1E0A3C] dark:text-white">
-                              {addon.label}
+                          {formSettings.arrivalWindowVisible && (
+                            <div>
+                              <label
+                                htmlFor="booking-window"
+                                className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
+                              >
+                                Arrival Window{' '}
+                                {formSettings.arrivalWindowRequired ? (
+                                  <span className="text-[#EC4899]">*</span>
+                                ) : (
+                                  <span className="font-normal text-slate-400">(Optional)</span>
+                                )}
+                              </label>
+                              <select
+                                id="booking-window"
+                                required={formSettings.arrivalWindowRequired}
+                                value={arrivalWindow}
+                                onChange={(e) => setArrivalWindow(e.target.value)}
+                                className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
+                              >
+                                {activeArrivalWindows.map((win) => (
+                                  <option key={win} value={win}>
+                                    {win}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          )}
+
+                          {formSettings.entryMethodVisible && (
+                            <div>
+                              <label
+                                htmlFor="booking-entry"
+                                className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
+                              >
+                                Entry Instructions{' '}
+                                {formSettings.entryMethodRequired ? (
+                                  <span className="text-[#EC4899]">*</span>
+                                ) : (
+                                  <span className="font-normal text-slate-400">(Optional)</span>
+                                )}
+                              </label>
+                              <select
+                                id="booking-entry"
+                                required={formSettings.entryMethodRequired}
+                                value={entryMethod}
+                                onChange={(e) => setEntryMethod(e.target.value)}
+                                className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
+                              >
+                                {activeEntryMethods.map((m) => (
+                                  <option key={m} value={m}>
+                                    {m}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {formSettings.streetAddressVisible && (
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label
+                          htmlFor="booking-street"
+                          className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200"
+                        >
+                          Street Address{' '}
+                          {formSettings.streetAddressRequired ? (
+                            <span className="text-[#EC4899]">*</span>
+                          ) : (
+                            <span className="font-normal text-slate-400">
+                              (Optional · Auto-populates city &amp; postal code)
                             </span>
-                            <span
-                              className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                                active
-                                  ? 'bg-[#EC4899] text-white'
-                                  : 'bg-purple-100 dark:bg-purple-900/70 text-[#7C3AED] dark:text-[#F472B6]'
-                              }`}
-                            >
-                              {active ? 'Added' : addon.tag}
-                            </span>
-                          </div>
-                          <p className="mt-1.5 text-[11px] text-slate-500 dark:text-fuchsia-200/70">
-                            {addon.detail}
-                          </p>
-                        </button>
-                      );
-                    })}
-                  </div>
+                          )}
+                        </label>
+                        {addressAutoFilled && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Auto-populated
+                          </span>
+                        )}
+                      </div>
+                      <AddressAutocompleteInput
+                        id="booking-street"
+                        required={formSettings.streetAddressRequired}
+                        value={streetAddress}
+                        onChange={(val) => {
+                          setStreetAddress(val);
+                          if (!val) setAddressAutoFilled(false);
+                        }}
+                        onAddressSelect={(sel) => {
+                          setStreetAddress(sel.streetAddress);
+                          setAddressAutoFilled(true);
+                          if (sel.postalCode) setPostalCode(sel.postalCode.toUpperCase());
+                          if (sel.city) {
+                            const match = LOCATIONS.find(
+                              (l) => l.city.toLowerCase() === sel.city!.toLowerCase()
+                            );
+                            if (match) setArea(match.city);
+                          }
+                        }}
+                      />
+                    </div>
+                  )}
+
+                  {(formSettings.areaVisible || formSettings.postalCodeVisible) && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {formSettings.areaVisible && (
+                        <div>
+                          <label
+                            htmlFor="booking-area"
+                            className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
+                          >
+                            City / Community <span className="text-[#EC4899]">*</span>
+                          </label>
+                          <select
+                            id="booking-area"
+                            value={area}
+                            onChange={(e) => setArea(e.target.value)}
+                            className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm font-semibold text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
+                          >
+                            {LOCATIONS.map((loc) => (
+                              <option key={loc.slug} value={loc.city}>
+                                {loc.city}, AB
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+
+                      {formSettings.postalCodeVisible && (
+                        <div>
+                          <label
+                            htmlFor="booking-postal"
+                            className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
+                          >
+                            Postal Code{' '}
+                            {formSettings.postalCodeRequired ? (
+                              <span className="text-[#EC4899]">*</span>
+                            ) : (
+                              <span className="font-normal text-slate-400">(Optional)</span>
+                            )}
+                          </label>
+                          <input
+                            id="booking-postal"
+                            type="text"
+                            required={formSettings.postalCodeRequired}
+                            value={postalCode}
+                            onChange={(e) => setPostalCode(e.target.value.toUpperCase())}
+                            placeholder="T6W 4L3"
+                            autoComplete="postal-code"
+                            maxLength={10}
+                            className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm font-mono font-semibold text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </section>
             )}
 
-            {/* Schedule & Alberta Address Autocomplete */}
-            <section className="overflow-hidden rounded-3xl border-2 border-fuchsia-200 dark:border-fuchsia-700/60 bg-white dark:bg-[#150B2E] shadow-sm tidyups-glow-card">
-              <div className="h-1.5 bg-gradient-to-r from-[#D946EF] to-[#7C3AED]" />
-              <div className="p-6 sm:p-7 space-y-5">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#D946EF] to-[#7C3AED] text-sm font-bold text-white shadow-sm">
-                    {2 + (formSettings.propertyDetailsVisible ? 1 : 0) + (formSettings.addOnsVisible ? 1 : 0)}
-                  </span>
-                  <div>
-                    <h2 className="font-display text-xl font-bold text-[#1E0A3C] dark:text-white">
-                      Schedule &amp; Service Address
-                    </h2>
-                    <p className="text-xs text-slate-500 dark:text-fuchsia-200/75">
-                      Start typing your street address to auto-populate city &amp; postal code across Edmonton, Leduc &amp; Beaumont
-                    </p>
+            {/* Step 4: Contact Info */}
+            {showContactSection && (
+              <section className="overflow-hidden rounded-3xl border-2 border-purple-200 dark:border-purple-700/60 bg-white dark:bg-[#150B2E] shadow-sm tidyups-glow-card">
+                <div className="h-1.5 bg-gradient-to-r from-[#7C3AED] via-[#EC4899] to-[#F59E0B]" />
+                <div className="p-6 sm:p-7 space-y-5">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#7C3AED] to-[#EC4899] text-sm font-bold text-white shadow-sm">
+                      {stepNumContact}
+                    </span>
+                    <div>
+                      <h2 className="font-display text-xl font-bold text-[#1E0A3C] dark:text-white">
+                        Your Contact Information
+                      </h2>
+                      <p className="text-xs text-slate-500 dark:text-fuchsia-200/75">
+                        Where should our Edmonton dispatch desk send your quote &amp; crew confirmation?
+                      </p>
+                    </div>
                   </div>
-                </div>
 
-                {(formSettings.preferredDateVisible ||
-                  formSettings.arrivalWindowVisible ||
-                  formSettings.entryMethodVisible) && (
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    {formSettings.preferredDateVisible && (
+                    {formSettings.fullNameVisible && (
                       <div>
                         <label
-                          htmlFor="booking-date"
+                          htmlFor="booking-name"
                           className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
                         >
-                          Preferred Date{' '}
-                          {formSettings.preferredDateRequired ? (
+                          Full Name{' '}
+                          {formSettings.fullNameRequired ? (
+                            <span className="text-[#EC4899]">*</span>
+                          ) : (
+                            <span className="font-normal text-slate-400">(Optional)</span>
+                          )}
+                        </label>
+                        <div className="relative">
+                          <User className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#9333EA]" />
+                          <input
+                            id="booking-name"
+                            type="text"
+                            required={formSettings.fullNameRequired}
+                            autoComplete="name"
+                            value={fullName}
+                            onChange={(e) => setFullName(e.target.value)}
+                            placeholder="Jordan Taylor"
+                            className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] pl-9 pr-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {formSettings.phoneVisible && (
+                      <div>
+                        <label
+                          htmlFor="booking-phone"
+                          className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
+                        >
+                          Phone Number{' '}
+                          {formSettings.phoneRequired ? (
                             <span className="text-[#EC4899]">*</span>
                           ) : (
                             <span className="font-normal text-slate-400">(Optional)</span>
                           )}
                         </label>
                         <input
-                          id="booking-date"
-                          type="date"
-                          required={formSettings.preferredDateRequired}
-                          value={preferredDate}
-                          onChange={(e) => setPreferredDate(e.target.value)}
+                          id="booking-phone"
+                          type="tel"
+                          required={formSettings.phoneRequired}
+                          autoComplete="tel"
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          placeholder="(780) 555-0192"
                           className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
                         />
                       </div>
                     )}
-                    {formSettings.arrivalWindowVisible && (
+
+                    {formSettings.emailVisible && (
                       <div>
                         <label
-                          htmlFor="booking-window"
+                          htmlFor="booking-email"
                           className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
                         >
-                          Arrival Window{' '}
-                          {formSettings.arrivalWindowRequired ? (
+                          Email Address{' '}
+                          {formSettings.emailRequired ? (
                             <span className="text-[#EC4899]">*</span>
                           ) : (
                             <span className="font-normal text-slate-400">(Optional)</span>
                           )}
                         </label>
-                        <select
-                          id="booking-window"
-                          required={formSettings.arrivalWindowRequired}
-                          value={arrivalWindow}
-                          onChange={(e) => setArrivalWindow(e.target.value)}
+                        <input
+                          id="booking-email"
+                          type="email"
+                          required={formSettings.emailRequired}
+                          autoComplete="email"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder={
+                            formSettings.emailRequired
+                              ? 'you@example.com'
+                              : 'you@example.com (optional)'
+                          }
                           className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
-                        >
-                          {ARRIVAL_WINDOWS.map((win) => (
-                            <option key={win} value={win}>
-                              {win}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-                    {formSettings.entryMethodVisible && (
-                      <div>
-                        <label
-                          htmlFor="booking-entry"
-                          className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
-                        >
-                          Entry Instructions{' '}
-                          {formSettings.entryMethodRequired ? (
-                            <span className="text-[#EC4899]">*</span>
-                          ) : (
-                            <span className="font-normal text-slate-400">(Optional)</span>
-                          )}
-                        </label>
-                        <select
-                          id="booking-entry"
-                          required={formSettings.entryMethodRequired}
-                          value={entryMethod}
-                          onChange={(e) => setEntryMethod(e.target.value)}
-                          className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
-                        >
-                          {ENTRY_METHODS.map((m) => (
-                            <option key={m} value={m}>
-                              {m}
-                            </option>
-                          ))}
-                        </select>
+                        />
                       </div>
                     )}
                   </div>
-                )}
 
-                {formSettings.streetAddressVisible && (
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label
-                        htmlFor="booking-street"
-                        className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200"
-                      >
-                        Street Address{' '}
-                        {formSettings.streetAddressRequired ? (
-                          <span className="text-[#EC4899]">*</span>
-                        ) : (
-                          <span className="font-normal text-slate-400">
-                            (Optional · Auto-populates city &amp; postal code)
-                          </span>
-                        )}
-                      </label>
-                      {addressAutoFilled && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          Auto-populated
-                        </span>
-                      )}
-                    </div>
-                    <AddressAutocompleteInput
-                      id="booking-street"
-                      required={formSettings.streetAddressRequired}
-                      value={streetAddress}
-                      onChange={(val) => {
-                        setStreetAddress(val);
-                        if (!val) setAddressAutoFilled(false);
-                      }}
-                      onAddressSelect={(sel) => {
-                        setStreetAddress(sel.streetAddress);
-                        setAddressAutoFilled(true);
-                        if (sel.postalCode) setPostalCode(sel.postalCode.toUpperCase());
-                        if (sel.city) {
-                          const match = LOCATIONS.find(
-                            (l) => l.city.toLowerCase() === sel.city!.toLowerCase()
-                          );
-                          if (match) setArea(match.city);
-                        }
-                      }}
-                    />
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label
-                      htmlFor="booking-area"
-                      className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
-                    >
-                      City / Community <span className="text-[#EC4899]">*</span>
-                    </label>
-                    <select
-                      id="booking-area"
-                      value={area}
-                      onChange={(e) => setArea(e.target.value)}
-                      className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm font-semibold text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
-                    >
-                      {LOCATIONS.map((loc) => (
-                        <option key={loc.slug} value={loc.city}>
-                          {loc.city}, AB
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  {formSettings.postalCodeVisible && (
+                  {formSettings.notesVisible && (
                     <div>
                       <label
-                        htmlFor="booking-postal"
+                        htmlFor="booking-notes"
                         className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
                       >
-                        Postal Code{' '}
-                        {formSettings.postalCodeRequired ? (
+                        Special Notes (Pets, Buzzer Code, Priority Rooms){' '}
+                        {formSettings.notesRequired ? (
                           <span className="text-[#EC4899]">*</span>
                         ) : (
                           <span className="font-normal text-slate-400">(Optional)</span>
                         )}
                       </label>
-                      <input
-                        id="booking-postal"
-                        type="text"
-                        required={formSettings.postalCodeRequired}
-                        value={postalCode}
-                        onChange={(e) => setPostalCode(e.target.value.toUpperCase())}
-                        placeholder="T6W 4L3"
-                        autoComplete="postal-code"
-                        maxLength={10}
-                        className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm font-mono font-semibold text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
+                      <textarea
+                        id="booking-notes"
+                        rows={3}
+                        required={formSettings.notesRequired}
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
+                        placeholder="Any pets, parking tips, or priority focus areas..."
+                        className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
                       />
                     </div>
                   )}
-                </div>
-              </div>
-            </section>
 
-            {/* Contact Info */}
-            <section className="overflow-hidden rounded-3xl border-2 border-purple-200 dark:border-purple-700/60 bg-white dark:bg-[#150B2E] shadow-sm tidyups-glow-card">
-              <div className="h-1.5 bg-gradient-to-r from-[#7C3AED] via-[#EC4899] to-[#F59E0B]" />
-              <div className="p-6 sm:p-7 space-y-5">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#7C3AED] to-[#EC4899] text-sm font-bold text-white shadow-sm">
-                    {3 + (formSettings.propertyDetailsVisible ? 1 : 0) + (formSettings.addOnsVisible ? 1 : 0)}
-                  </span>
-                  <div>
-                    <h2 className="font-display text-xl font-bold text-[#1E0A3C] dark:text-white">
-                      Your Contact Information
-                    </h2>
-                    <p className="text-xs text-slate-500 dark:text-fuchsia-200/75">
-                      Where should our Edmonton dispatch desk send your quote &amp; crew confirmation?
+                  {submitError && (
+                    <p className="rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 px-4 py-3 text-sm font-semibold text-rose-700 dark:text-rose-200">
+                      {submitError}
                     </p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div>
-                    <label
-                      htmlFor="booking-name"
-                      className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
-                    >
-                      Full Name{' '}
-                      {formSettings.fullNameRequired ? (
-                        <span className="text-[#EC4899]">*</span>
-                      ) : (
-                        <span className="font-normal text-slate-400">(Optional)</span>
-                      )}
-                    </label>
-                    <div className="relative">
-                      <User className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#9333EA]" />
-                      <input
-                        id="booking-name"
-                        type="text"
-                        required={formSettings.fullNameRequired}
-                        autoComplete="name"
-                        value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
-                        placeholder="Jordan Taylor"
-                        className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] pl-9 pr-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
-                      />
-                    </div>
-                  </div>
-                  {formSettings.phoneVisible && (
-                    <div>
-                      <label
-                        htmlFor="booking-phone"
-                        className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
-                      >
-                        Phone Number{' '}
-                        {formSettings.phoneRequired ? (
-                          <span className="text-[#EC4899]">*</span>
-                        ) : (
-                          <span className="font-normal text-slate-400">(Optional)</span>
-                        )}
-                      </label>
-                      <input
-                        id="booking-phone"
-                        type="tel"
-                        required={formSettings.phoneRequired}
-                        autoComplete="tel"
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        placeholder="(780) 555-0192"
-                        className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
-                      />
-                    </div>
-                  )}
-                  {formSettings.emailVisible && (
-                    <div>
-                      <label
-                        htmlFor="booking-email"
-                        className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
-                      >
-                        Email Address{' '}
-                        {formSettings.emailRequired ? (
-                          <span className="text-[#EC4899]">*</span>
-                        ) : (
-                          <span className="font-normal text-slate-400">(Optional)</span>
-                        )}
-                      </label>
-                      <input
-                        id="booking-email"
-                        type="email"
-                        required={formSettings.emailRequired}
-                        autoComplete="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder={
-                          formSettings.emailRequired
-                            ? 'you@example.com'
-                            : 'you@example.com (optional)'
-                        }
-                        className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
-                      />
-                    </div>
                   )}
                 </div>
+              </section>
+            )}
 
-                {formSettings.notesVisible && (
-                  <div>
-                    <label
-                      htmlFor="booking-notes"
-                      className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
-                    >
-                      Special Notes (Pets, Buzzer Code, Priority Rooms){' '}
-                      {formSettings.notesRequired ? (
-                        <span className="text-[#EC4899]">*</span>
-                      ) : (
-                        <span className="font-normal text-slate-400">(Optional)</span>
-                      )}
-                    </label>
-                    <textarea
-                      id="booking-notes"
-                      rows={3}
-                      required={formSettings.notesRequired}
-                      value={notes}
-                      onChange={(e) => setNotes(e.target.value)}
-                      placeholder="Any pets, parking tips, or priority focus areas..."
-                      className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
+            {!showContactSection && submitError && (
+              <p className="rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 px-4 py-3 text-sm font-semibold text-rose-700 dark:text-rose-200">
+                {submitError}
+              </p>
+            )}
+
+            {/* Last & Subtle: Compact, Low-Key Optional Extra Care Add-Ons underneath Contact Info */}
+            {formSettings.addOnsVisible && activeAddOns.length > 0 && (
+              <section
+                aria-label="Optional Extra Care Add-Ons"
+                className="rounded-2xl border border-slate-200/90 dark:border-fuchsia-950/60 bg-slate-50/75 dark:bg-[#110824]/65 px-4 py-3"
+              >
+                <button
+                  type="button"
+                  onClick={() => setAddOnsExpanded((v) => !v)}
+                  className="flex w-full items-center justify-between gap-3 text-left cursor-pointer"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-xs font-semibold text-slate-600 dark:text-fuchsia-200/75">
+                      Optional Extra Care Add-Ons
+                    </span>
+                    {selectedAddOns.length > 0 && (
+                      <span className="rounded-full bg-slate-200 dark:bg-fuchsia-950 px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:text-fuchsia-200">
+                        {selectedAddOns.length} selected
+                      </span>
+                    )}
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-fuchsia-300/65 shrink-0">
+                    {addOnsExpanded ? 'Hide' : 'Show'}
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform ${
+                        addOnsExpanded ? 'rotate-180' : ''
+                      }`}
                     />
+                  </span>
+                </button>
+
+                {addOnsExpanded && (
+                  <div className="mt-3 pt-3 border-t border-slate-200/80 dark:border-fuchsia-950/60 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {activeAddOns.map((addon) => {
+                      const active = selectedAddOns.includes(addon.id);
+                      return (
+                        <button
+                          key={addon.id}
+                          type="button"
+                          onClick={() => toggleAddOn(addon.id)}
+                          className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs transition-colors cursor-pointer ${
+                            active
+                              ? 'border-purple-300 dark:border-purple-700 bg-purple-50/80 dark:bg-purple-950/40 text-slate-800 dark:text-fuchsia-100 font-semibold'
+                              : 'border-slate-200/80 dark:border-fuchsia-950/60 bg-white/75 dark:bg-[#150B2E]/70 text-slate-600 dark:text-fuchsia-200/70 hover:border-slate-300'
+                          }`}
+                        >
+                          <span className="truncate">{addon.label}</span>
+                          <span
+                            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] ${
+                              active
+                                ? 'border-purple-500 bg-purple-600 text-white'
+                                : 'border-slate-300 dark:border-fuchsia-900 bg-transparent'
+                            }`}
+                          >
+                            {active && <Check className="h-3 w-3" />}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
-
-                {submitError && (
-                  <p className="rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 px-4 py-3 text-sm font-semibold text-rose-700 dark:text-rose-200">
-                    {submitError}
-                  </p>
-                )}
-              </div>
-            </section>
+              </section>
+            )}
           </div>
 
           {/* Right Column: Vibrant Sticky Summary Card (Zero Public Prices) */}
@@ -1252,31 +1571,38 @@ export function BookingPage({
                 </p>
                 <h2 className="font-display text-xl font-bold mt-1 leading-snug">{service}</h2>
                 <p className="text-xs text-pink-100 mt-1">
-                  {currentFreqLabel} · {propertyType}
+                  {currentFreqLabel}
+                  {formSettings.propertyDetailsVisible ? ` · ${propertyType}` : ''}
                 </p>
               </div>
 
               <div className="p-6 space-y-5">
                 <div className="space-y-3 border-b border-fuchsia-100 dark:border-fuchsia-900/60 pb-4 text-sm">
-                  <div className="flex justify-between gap-2 text-slate-600 dark:text-fuchsia-200/80">
-                    <span>Layout</span>
-                    <span className="font-bold text-[#1E0A3C] dark:text-white">
-                      {bedrooms} bed · {bathrooms} bath
-                    </span>
-                  </div>
-                  <div className="flex justify-between gap-2 text-slate-600 dark:text-fuchsia-200/80">
-                    <span>Approx. Size</span>
-                    <span className="font-semibold text-[#1E0A3C] dark:text-white">
-                      {currentSqftLabel}
-                    </span>
-                  </div>
-                  <div className="flex justify-between gap-2 text-slate-600 dark:text-fuchsia-200/80">
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="h-3.5 w-3.5 text-[#EC4899]" /> Community
-                    </span>
-                    <span className="font-bold text-[#9333EA] dark:text-[#F472B6]">{area}, AB</span>
-                  </div>
-                  {streetAddress && (
+                  {formSettings.propertyDetailsVisible && (
+                    <>
+                      <div className="flex justify-between gap-2 text-slate-600 dark:text-fuchsia-200/80">
+                        <span>Layout</span>
+                        <span className="font-bold text-[#1E0A3C] dark:text-white">
+                          {bedrooms} bed · {bathrooms} bath
+                        </span>
+                      </div>
+                      <div className="flex justify-between gap-2 text-slate-600 dark:text-fuchsia-200/80">
+                        <span>Approx. Size</span>
+                        <span className="font-semibold text-[#1E0A3C] dark:text-white">
+                          {currentSqftLabel}
+                        </span>
+                      </div>
+                    </>
+                  )}
+                  {formSettings.areaVisible && (
+                    <div className="flex justify-between gap-2 text-slate-600 dark:text-fuchsia-200/80">
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="h-3.5 w-3.5 text-[#EC4899]" /> Community
+                      </span>
+                      <span className="font-bold text-[#9333EA] dark:text-[#F472B6]">{area}, AB</span>
+                    </div>
+                  )}
+                  {streetAddress && formSettings.streetAddressVisible && (
                     <div className="flex justify-between gap-2 text-slate-600 dark:text-fuchsia-200/80">
                       <span>Address</span>
                       <span className="font-medium text-[#1E0A3C] dark:text-white text-right truncate max-w-[180px]">
@@ -1285,26 +1611,30 @@ export function BookingPage({
                       </span>
                     </div>
                   )}
-                  <div className="flex justify-between gap-2 text-slate-600 dark:text-fuchsia-200/80">
-                    <span className="inline-flex items-center gap-1">
-                      <Calendar className="h-3.5 w-3.5 text-[#9333EA]" /> Date
-                    </span>
-                    <span className="font-mono text-xs font-bold text-[#1E0A3C] dark:text-white">
-                      {preferredDate || 'Flexible'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between gap-2 text-slate-600 dark:text-fuchsia-200/80">
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5 text-[#06B6D4]" /> Window
-                    </span>
-                    <span className="text-xs font-semibold text-[#1E0A3C] dark:text-white">
-                      {arrivalWindow}
-                    </span>
-                  </div>
+                  {formSettings.preferredDateVisible && (
+                    <div className="flex justify-between gap-2 text-slate-600 dark:text-fuchsia-200/80">
+                      <span className="inline-flex items-center gap-1">
+                        <Calendar className="h-3.5 w-3.5 text-[#9333EA]" /> Date
+                      </span>
+                      <span className="font-mono text-xs font-bold text-[#1E0A3C] dark:text-white text-right">
+                        {preferredDate ? formatReadableDate(preferredDate) : 'ASAP'}
+                      </span>
+                    </div>
+                  )}
+                  {formSettings.arrivalWindowVisible && (
+                    <div className="flex justify-between gap-2 text-slate-600 dark:text-fuchsia-200/80">
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="h-3.5 w-3.5 text-[#06B6D4]" /> Window
+                      </span>
+                      <span className="text-xs font-semibold text-[#1E0A3C] dark:text-white">
+                        {arrivalWindow}
+                      </span>
+                    </div>
+                  )}
 
-                  {selectedAddOns.length > 0 && (
+                  {formSettings.addOnsVisible && selectedAddOns.length > 0 && (
                     <div className="pt-2.5 border-t border-fuchsia-100 dark:border-fuchsia-900/50">
-                      <span className="text-xs font-bold uppercase tracking-wider text-[#EC4899] block mb-2">
+                      <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-fuchsia-300/75 block mb-2">
                         Extra Care Included ({selectedAddOns.length})
                       </span>
                       <ul className="space-y-1.5 text-xs text-slate-700 dark:text-fuchsia-100/90">
@@ -1375,6 +1705,54 @@ export function BookingPage({
           </aside>
         </form>
       </div>
+
+      {/* Owner-Only Quick Customize Questions & Answers Slide-Over */}
+      {ownerCanCustomize && drawerOpen && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Customize Booking Questions & Answers"
+        >
+          <div className="h-full w-full max-w-2xl overflow-y-auto bg-white dark:bg-[#140D26] p-6 sm:p-8 shadow-2xl border-l border-fuchsia-200 dark:border-fuchsia-800 space-y-4">
+            <div className="flex items-center justify-between border-b border-fuchsia-100 dark:border-fuchsia-900/60 pb-3">
+              <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#9333EA] dark:text-[#F472B6]">
+                Owner Live Editor · {authUser?.email}
+              </span>
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(false)}
+                className="inline-flex items-center gap-1 rounded-xl border border-fuchsia-200 dark:border-fuchsia-800 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-white hover:border-[#EC4899] cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+                Close
+              </button>
+            </div>
+
+            <BookingFormTogglesPanel
+              compact
+              settings={draftSettings}
+              dirty={settingsDirty}
+              saving={settingsSaving}
+              statusMessage={settingsStatus}
+              errorMessage={settingsError}
+              onChange={(next) => {
+                setSettingsDirty(true);
+                setSettingsStatus(null);
+                setSettingsError(null);
+                setDraftSettings(next);
+              }}
+              onSave={() => void handleSaveDrawerSettings()}
+              onReset={() => {
+                setSettingsDirty(true);
+                setSettingsStatus(null);
+                setSettingsError(null);
+                setDraftSettings({ ...DEFAULT_BOOKING_FORM_SETTINGS });
+              }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

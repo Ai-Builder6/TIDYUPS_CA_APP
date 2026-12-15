@@ -13,14 +13,12 @@ import {
   LogOut,
   Plus,
   RefreshCw,
-  RotateCcw,
-  Save,
-  SlidersHorizontal,
   Sparkles,
   Trash2,
   Upload,
   AlertTriangle,
 } from 'lucide-react';
+import { BookingFormTogglesPanel } from '../components/BookingFormTogglesPanel';
 import {
   createOwnerLink,
   DEFAULT_BOOKING_FORM_SETTINGS,
@@ -186,21 +184,11 @@ export function OwnerHubPage({ onNavigate }: OwnerHubPageProps) {
     };
   }, [ownerAuthorized]);
 
-  const updateSettingToggle = <K extends keyof BookingFormSettings>(
-    key: K,
-    value: BookingFormSettings[K],
-    pairedRequiredKey?: keyof BookingFormSettings
-  ) => {
+  const handleChangeBookingSettings = (next: BookingFormSettings) => {
     setSettingsStatus(null);
     setSettingsError(null);
     setSettingsDirty(true);
-    setBookingSettings((prev) => {
-      const next: BookingFormSettings = { ...prev, [key]: value };
-      if (pairedRequiredKey && value === false) {
-        next[pairedRequiredKey] = false;
-      }
-      return next;
-    });
+    setBookingSettings(next);
   };
 
   const handleSaveBookingSettings = async () => {
@@ -859,366 +847,18 @@ export function OwnerHubPage({ onNavigate }: OwnerHubPageProps) {
 
       {/* TAB 1B: BOOKING FORM TOGGLES */}
       {activeTab === 'booking-form' && (
-        <div className="space-y-6">
-          <div className="rounded-3xl border-2 border-fuchsia-300 dark:border-fuchsia-800 bg-white dark:bg-[#140D26] p-6 sm:p-8 shadow-lg space-y-6">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-fuchsia-100 dark:border-fuchsia-900/60 pb-5">
-              <div className="space-y-1">
-                <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#C026D3] dark:text-[#F472B6]">
-                  <SlidersHorizontal className="h-4 w-4" />
-                  Live Booking Page Controls
-                </div>
-                <h2 className="font-display text-2xl font-bold text-[#1A0B2E] dark:text-white">
-                  Toggle Booking Questions (Shown &amp; Required)
-                </h2>
-                <p className="text-sm text-slate-600 dark:text-fuchsia-100/80 max-w-2xl">
-                  Turn questions on or off and decide which answers are mandatory on{' '}
-                  <strong className="text-[#7C3AED] dark:text-[#F472B6]">/booking</strong>. Email Address is optional by default so customers without an email can still book right away.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/booking')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-fuchsia-200 dark:border-fuchsia-800 px-3.5 py-2.5 text-xs font-bold text-[#7C3AED] dark:text-[#F472B6] hover:border-[#EC4899] cursor-pointer"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                  Preview /booking
-                </button>
-                <button
-                  type="button"
-                  onClick={handleResetBookingSettings}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-purple-200 dark:border-purple-800 px-3.5 py-2.5 text-xs font-semibold text-slate-700 dark:text-purple-100 hover:border-purple-400 cursor-pointer"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Reset Defaults
-                </button>
-                <button
-                  type="button"
-                  disabled={settingsSaving}
-                  onClick={() => void handleSaveBookingSettings()}
-                  className="tidyups-btn-primary inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs font-bold cursor-pointer disabled:opacity-60"
-                >
-                  {settingsSaving ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Save className="h-3.5 w-3.5" />
-                  )}
-                  {settingsSaving ? 'Saving...' : settingsDirty ? 'Save Changes' : 'Save Settings'}
-                </button>
-              </div>
-            </div>
-
-            {settingsStatus && (
-              <div className="flex items-center gap-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 px-4 py-3 text-sm font-medium text-emerald-800 dark:text-emerald-200">
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-                {settingsStatus}
-              </div>
-            )}
-
-            {settingsError && (
-              <div className="rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-4 py-3 text-sm text-rose-700 dark:text-rose-300">
-                {settingsError}
-              </div>
-            )}
-
-            {/* Section 1: Contact Details */}
-            <div className="space-y-3">
-              <h3 className="font-display text-base font-bold text-[#7C3AED] dark:text-[#C4B5FD]">
-                Customer Contact Questions
-              </h3>
-              <div className="divide-y divide-fuchsia-100 dark:divide-fuchsia-900/50 rounded-2xl border border-fuchsia-200/80 dark:border-fuchsia-900/70 bg-[#FDFBFF] dark:bg-[#100920]">
-                {/* Full Name (always shown, toggle Required) */}
-                <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <div className="font-semibold text-sm text-[#1A0B2E] dark:text-white">
-                      Full Name
-                    </div>
-                    <p className="text-xs text-slate-500 dark:text-fuchsia-200/70">
-                      Always shown on the form. Toggle whether the customer must enter their name.
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-4 shrink-0">
-                    <span className="text-xs font-semibold text-slate-400 dark:text-fuchsia-300/60">
-                      Always Shown
-                    </span>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={bookingSettings.fullNameRequired}
-                      onClick={() =>
-                        updateSettingToggle('fullNameRequired', !bookingSettings.fullNameRequired)
-                      }
-                      className={`inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
-                        bookingSettings.fullNameRequired
-                          ? 'bg-gradient-to-r from-[#7C3AED] to-[#EC4899] text-white'
-                          : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-                      }`}
-                    >
-                      <span
-                        className={`h-2.5 w-2.5 rounded-full ${
-                          bookingSettings.fullNameRequired ? 'bg-white' : 'bg-slate-400'
-                        }`}
-                      />
-                      {bookingSettings.fullNameRequired ? 'Required' : 'Optional'}
-                    </button>
-                  </div>
-                </div>
-
-                {(
-                  [
-                    {
-                      label: 'Phone Number',
-                      desc: 'Best way for Edmonton & Leduc dispatch to confirm arrival.',
-                      visibleKey: 'phoneVisible',
-                      requiredKey: 'phoneRequired',
-                    },
-                    {
-                      label: 'Email Address',
-                      desc: 'Optional by default so customers without an email address can book without friction.',
-                      visibleKey: 'emailVisible',
-                      requiredKey: 'emailRequired',
-                    },
-                  ] as const
-                ).map((item) => {
-                  const isVisible = bookingSettings[item.visibleKey];
-                  const isRequired = isVisible && bookingSettings[item.requiredKey];
-                  return (
-                    <div
-                      key={item.visibleKey}
-                      className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                    >
-                      <div>
-                        <div className="font-semibold text-sm text-[#1A0B2E] dark:text-white">
-                          {item.label}
-                        </div>
-                        <p className="text-xs text-slate-500 dark:text-fuchsia-200/70">
-                          {item.desc}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2.5 shrink-0">
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={isVisible}
-                          onClick={() =>
-                            updateSettingToggle(item.visibleKey, !isVisible, item.requiredKey)
-                          }
-                          className={`inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
-                            isVisible
-                              ? 'bg-emerald-600 text-white'
-                              : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                          }`}
-                        >
-                          <span
-                            className={`h-2.5 w-2.5 rounded-full ${
-                              isVisible ? 'bg-white' : 'bg-slate-400'
-                            }`}
-                          />
-                          {isVisible ? 'Shown' : 'Hidden'}
-                        </button>
-                        <button
-                          type="button"
-                          role="switch"
-                          disabled={!isVisible}
-                          aria-checked={isRequired}
-                          onClick={() =>
-                            updateSettingToggle(item.requiredKey, !bookingSettings[item.requiredKey])
-                          }
-                          className={`inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-bold transition-colors ${
-                            !isVisible
-                              ? 'opacity-40 cursor-not-allowed bg-slate-200 dark:bg-slate-800 text-slate-500'
-                              : isRequired
-                                ? 'bg-gradient-to-r from-[#7C3AED] to-[#EC4899] text-white cursor-pointer'
-                                : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 cursor-pointer'
-                          }`}
-                        >
-                          <span
-                            className={`h-2.5 w-2.5 rounded-full ${
-                              isRequired ? 'bg-white' : 'bg-slate-400'
-                            }`}
-                          />
-                          {isRequired ? 'Required' : 'Optional'}
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-              <p className="text-xs text-slate-500 dark:text-fuchsia-200/70">
-                Note: To prevent blank spam submissions, customers must still provide at least one contact detail (Name, Phone, or Email).
-              </p>
-            </div>
-
-            {/* Section 2: Schedule, Address & Notes */}
-            <div className="space-y-3">
-              <h3 className="font-display text-base font-bold text-[#EC4899] dark:text-[#F472B6]">
-                Schedule, Address &amp; Access Questions
-              </h3>
-              <div className="divide-y divide-fuchsia-100 dark:divide-fuchsia-900/50 rounded-2xl border border-fuchsia-200/80 dark:border-fuchsia-900/70 bg-[#FDFBFF] dark:bg-[#100920]">
-                {(
-                  [
-                    {
-                      label: 'Street Address (Alberta Autocomplete)',
-                      desc: 'Google Places address input with automatic postal code and area fill.',
-                      visibleKey: 'streetAddressVisible',
-                      requiredKey: 'streetAddressRequired',
-                    },
-                    {
-                      label: 'Postal Code',
-                      desc: 'Alberta postal code (e.g. T5J 0N3).',
-                      visibleKey: 'postalCodeVisible',
-                      requiredKey: 'postalCodeRequired',
-                    },
-                    {
-                      label: 'Preferred Date',
-                      desc: 'Calendar date picker for requested cleaning day.',
-                      visibleKey: 'preferredDateVisible',
-                      requiredKey: 'preferredDateRequired',
-                    },
-                    {
-                      label: 'Arrival Window',
-                      desc: 'Morning, Afternoon, or Flexible arrival selector.',
-                      visibleKey: 'arrivalWindowVisible',
-                      requiredKey: 'arrivalWindowRequired',
-                    },
-                    {
-                      label: 'Entry Instructions',
-                      desc: 'How the cleaning crew enters (Home, Smart Lock, Lockbox, Concierge).',
-                      visibleKey: 'entryMethodVisible',
-                      requiredKey: 'entryMethodRequired',
-                    },
-                    {
-                      label: 'Special Notes / Requests',
-                      desc: 'Free-text box for pets, parking instructions, or priority rooms.',
-                      visibleKey: 'notesVisible',
-                      requiredKey: 'notesRequired',
-                    },
-                  ] as const
-                ).map((item) => {
-                  const isVisible = bookingSettings[item.visibleKey];
-                  const isRequired = isVisible && bookingSettings[item.requiredKey];
-                  return (
-                    <div
-                      key={item.visibleKey}
-                      className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                    >
-                      <div>
-                        <div className="font-semibold text-sm text-[#1A0B2E] dark:text-white">
-                          {item.label}
-                        </div>
-                        <p className="text-xs text-slate-500 dark:text-fuchsia-200/70">
-                          {item.desc}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2.5 shrink-0">
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={isVisible}
-                          onClick={() =>
-                            updateSettingToggle(item.visibleKey, !isVisible, item.requiredKey)
-                          }
-                          className={`inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
-                            isVisible
-                              ? 'bg-emerald-600 text-white'
-                              : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                          }`}
-                        >
-                          <span
-                            className={`h-2.5 w-2.5 rounded-full ${
-                              isVisible ? 'bg-white' : 'bg-slate-400'
-                            }`}
-                          />
-                          {isVisible ? 'Shown' : 'Hidden'}
-                        </button>
-                        <button
-                          type="button"
-                          role="switch"
-                          disabled={!isVisible}
-                          aria-checked={isRequired}
-                          onClick={() =>
-                            updateSettingToggle(item.requiredKey, !bookingSettings[item.requiredKey])
-                          }
-                          className={`inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-bold transition-colors ${
-                            !isVisible
-                              ? 'opacity-40 cursor-not-allowed bg-slate-200 dark:bg-slate-800 text-slate-500'
-                              : isRequired
-                                ? 'bg-gradient-to-r from-[#7C3AED] to-[#EC4899] text-white cursor-pointer'
-                                : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 cursor-pointer'
-                          }`}
-                        >
-                          <span
-                            className={`h-2.5 w-2.5 rounded-full ${
-                              isRequired ? 'bg-white' : 'bg-slate-400'
-                            }`}
-                          />
-                          {isRequired ? 'Required' : 'Optional'}
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Section 3: Whole Form Steps */}
-            <div className="space-y-3">
-              <h3 className="font-display text-base font-bold text-[#06B6D4] dark:text-[#22D3EE]">
-                Optional Form Sections
-              </h3>
-              <div className="divide-y divide-fuchsia-100 dark:divide-fuchsia-900/50 rounded-2xl border border-fuchsia-200/80 dark:border-fuchsia-900/70 bg-[#FDFBFF] dark:bg-[#100920]">
-                {(
-                  [
-                    {
-                      label: 'Home & Property Details Step',
-                      desc: 'Property type, bedrooms, bathrooms, and approximate square footage.',
-                      visibleKey: 'propertyDetailsVisible',
-                    },
-                    {
-                      label: 'Extra Care Add-Ons Step',
-                      desc: 'Selectable add-ons like Inside Oven, Inside Fridge, Interior Windows, and Pet Hair.',
-                      visibleKey: 'addOnsVisible',
-                    },
-                  ] as const
-                ).map((item) => {
-                  const isVisible = bookingSettings[item.visibleKey];
-                  return (
-                    <div
-                      key={item.visibleKey}
-                      className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                    >
-                      <div>
-                        <div className="font-semibold text-sm text-[#1A0B2E] dark:text-white">
-                          {item.label}
-                        </div>
-                        <p className="text-xs text-slate-500 dark:text-fuchsia-200/70">
-                          {item.desc}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={isVisible}
-                        onClick={() => updateSettingToggle(item.visibleKey, !isVisible)}
-                        className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer shrink-0 ${
-                          isVisible
-                            ? 'bg-emerald-600 text-white'
-                            : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                        }`}
-                      >
-                        <span
-                          className={`h-2.5 w-2.5 rounded-full ${
-                            isVisible ? 'bg-white' : 'bg-slate-400'
-                          }`}
-                        />
-                        {isVisible ? 'Shown on /booking' : 'Hidden'}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
+        <div className="rounded-3xl border-2 border-fuchsia-300 dark:border-fuchsia-800 bg-white dark:bg-[#140D26] p-6 sm:p-8 shadow-lg">
+          <BookingFormTogglesPanel
+            settings={bookingSettings}
+            dirty={settingsDirty}
+            saving={settingsSaving}
+            statusMessage={settingsStatus}
+            errorMessage={settingsError}
+            onChange={handleChangeBookingSettings}
+            onSave={() => void handleSaveBookingSettings()}
+            onReset={handleResetBookingSettings}
+            onPreviewBooking={() => onNavigate('/booking')}
+          />
         </div>
       )}
 

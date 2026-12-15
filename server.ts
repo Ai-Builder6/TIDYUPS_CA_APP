@@ -1097,8 +1097,8 @@ Also return:
     if (requirePostal && cleanPostal.length < 3) {
       return res.status(400).json({ error: 'Please enter your postal code.' });
     }
-    if (requireDate && !cleanDate) {
-      return res.status(400).json({ error: 'Please select a preferred cleaning date.' });
+    if (requireDate && (!cleanDate || cleanDate.toUpperCase() === 'ASAP')) {
+      return res.status(400).json({ error: 'Please select a preferred cleaning date on the calendar.' });
     }
     if (requireNotes && cleanNotes.length < 2) {
       return res.status(400).json({ error: 'Please enter your special notes or instructions.' });
@@ -1115,7 +1115,7 @@ Also return:
         phone: cleanPhone,
         area: typeof area === 'string' ? area : 'Edmonton',
         service: typeof service === 'string' ? service : 'Home Cleaning Services',
-        preferredDate: cleanDate || 'Next available',
+        preferredDate: cleanDate || 'ASAP',
         arrivalWindow: typeof arrivalWindow === 'string' ? arrivalWindow : '8:00 AM – 10:00 AM',
         frequency: typeof frequency === 'string' ? frequency : 'One-Time',
         propertyType: typeof propertyType === 'string' ? propertyType : 'Detached Home',
