@@ -226,7 +226,7 @@ export const DEFAULT_BOOKING_FORM_SETTINGS: BookingFormSettings = {
   firstNameVisible: true,
   firstNameRequired: true,
   lastNameVisible: true,
-  lastNameRequired: true,
+  lastNameRequired: false,
   fullNameVisible: true,
   fullNameRequired: true,
   phoneVisible: true,

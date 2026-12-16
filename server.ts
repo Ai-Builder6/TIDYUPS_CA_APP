@@ -22,6 +22,7 @@ import {
   normalizeBrandEdition,
   resolveBrandFromHost,
 } from './src/lib/brandConfig.ts';
+import { sendBookingToCrmIntake } from './src/lib/crmIntake.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1030,8 +1031,8 @@ Also return:
     }
   });
 
-  // 6. Booking Request Endpoint with server-side validation
-  app.post('/api/booking', (req, res) => {
+  // 6. Booking Request Endpoint with server-side validation + additional CRM intake delivery
+  app.post('/api/booking', async (req, res) => {
     const {
       firstName,
       lastName,
@@ -1052,10 +1053,16 @@ Also return:
       entryMethod,
       addOns,
       notes,
+      quoteNumber,
       estimatedRange,
       estimatedTotalCad,
+      jobberQuoteNumber,
+      jobberQuoteUrl,
+      utmSource,
+      utmCampaign,
     } = req.body ?? {};
 
+    const cleanService = typeof service === 'string' ? service.trim().slice(0, 120) : '';
     const cleanFirstName = typeof firstName === 'string' ? firstName.trim().slice(0, 60) : '';
     const cleanLastName = typeof lastName === 'string' ? lastName.trim().slice(0, 60) : '';
     const legacyFullName = typeof fullName === 'string' ? fullName.trim().slice(0, 120) : '';
@@ -1090,6 +1097,9 @@ Also return:
     const requireDate = requiredFields.preferredDate === true;
     const requireNotes = requiredFields.notes === true;
 
+    if (!cleanService) {
+      return res.status(400).json({ error: 'Please pick what kind of clean you need before submitting.' });
+    }
     if (requireFirstName && cleanFirstName.length < 1 && !legacyFullName) {
       return res.status(400).json({ error: 'Please enter your first name.' });
     }
@@ -1128,31 +1138,113 @@ Also return:
     }
 
     const confirmationCode = `TDU-${Math.floor(100000 + Math.random() * 900000)}`;
+    const receivedAt = new Date().toISOString();
+    const cleanArea = typeof area === 'string' && area.trim() ? area.trim() : 'Edmonton';
+    const cleanWindow = typeof arrivalWindow === 'string' ? arrivalWindow : '8:00 AM – 10:00 AM';
+    const cleanFrequency = typeof frequency === 'string' ? frequency : 'One-Time';
+    const cleanPropertyType = typeof propertyType === 'string' ? propertyType : 'Detached Home';
+    const cleanBedrooms = typeof bedrooms === 'number' ? bedrooms : undefined;
+    const cleanBathrooms = typeof bathrooms === 'number' ? bathrooms : undefined;
+    const cleanSqftBand = typeof sqftBand === 'string' ? sqftBand : undefined;
+    const cleanEntryMethod = typeof entryMethod === 'string' ? entryMethod : '';
+    const cleanAddOns = Array.isArray(addOns)
+      ? addOns.filter((item): item is string => typeof item === 'string').slice(0, 12)
+      : [];
+    const cleanEstimatedRange = typeof estimatedRange === 'string' ? estimatedRange : undefined;
+    const cleanEstimatedTotalCad =
+      typeof estimatedTotalCad === 'number' && Number.isFinite(estimatedTotalCad)
+        ? estimatedTotalCad
+        : undefined;
+    const cleanQuoteNumber =
+      typeof quoteNumber === 'string' && quoteNumber.trim() ? quoteNumber.trim() : undefined;
+    const cleanJobberQuoteNumber =
+      typeof jobberQuoteNumber === 'string' && jobberQuoteNumber.trim()
+        ? jobberQuoteNumber.trim()
+        : undefined;
+    const cleanJobberQuoteUrl =
+      typeof jobberQuoteUrl === 'string' && jobberQuoteUrl.trim()
+        ? jobberQuoteUrl.trim()
+        : undefined;
+    const cleanUtmSource =
+      typeof utmSource === 'string' && utmSource.trim() ? utmSource.trim() : undefined;
+    const cleanUtmCampaign =
+      typeof utmCampaign === 'string' && utmCampaign.trim() ? utmCampaign.trim() : undefined;
+
+    // Additional server-side delivery to Tidyups Leads Manager CRM (never blocks booking completion)
+    let crmDeliveryStatus: { status: string; delivered: boolean; retried: boolean } = {
+      status: 'failed',
+      delivered: false,
+      retried: false,
+    };
+    try {
+      const crmRecord = await sendBookingToCrmIntake({
+        confirmationCode,
+        quoteNumber: cleanQuoteNumber,
+        receivedAt,
+        firstName: cleanFirstName,
+        lastName: cleanLastName,
+        fullName: cleanName,
+        phone: cleanPhone,
+        email: cleanEmail,
+        streetAddress: cleanStreet,
+        city: cleanArea,
+        postalCode: cleanPostal,
+        bedrooms: cleanBedrooms,
+        bathrooms: cleanBathrooms,
+        service: cleanService,
+        preferredDate: cleanDate || 'ASAP',
+        preferredTime: cleanWindow,
+        frequency: cleanFrequency,
+        propertyType: cleanPropertyType,
+        sqftBand: cleanSqftBand,
+        entryMethod: cleanEntryMethod,
+        addOns: cleanAddOns,
+        notes: cleanNotes,
+        estimatedTotalCad: cleanEstimatedTotalCad,
+        estimatedRange: cleanEstimatedRange,
+        jobberQuoteNumber: cleanJobberQuoteNumber,
+        jobberQuoteUrl: cleanJobberQuoteUrl,
+        utmSource: cleanUtmSource,
+        utmCampaign: cleanUtmCampaign,
+      });
+      crmDeliveryStatus = {
+        status: crmRecord.status,
+        delivered: crmRecord.status === 'delivered',
+        retried: crmRecord.retried,
+      };
+    } catch (crmErr) {
+      console.error(
+        `[CRM Intake Delivery] Unexpected error for ${confirmationCode}:`,
+        crmErr instanceof Error ? crmErr.message : String(crmErr)
+      );
+    }
+
     return res.json({
       success: true,
       confirmationCode,
-      receivedAt: new Date().toISOString(),
+      receivedAt,
+      crmDelivery: crmDeliveryStatus,
       summary: {
         firstName: cleanFirstName,
         lastName: cleanLastName,
         fullName: cleanName,
         email: cleanEmail,
         phone: cleanPhone,
-        area: typeof area === 'string' ? area : 'Edmonton',
-        service: typeof service === 'string' ? service : 'Home Cleaning Services',
+        area: cleanArea,
+        service: cleanService,
         preferredDate: cleanDate || 'ASAP',
-        arrivalWindow: typeof arrivalWindow === 'string' ? arrivalWindow : '8:00 AM – 10:00 AM',
-        frequency: typeof frequency === 'string' ? frequency : 'One-Time',
-        propertyType: typeof propertyType === 'string' ? propertyType : 'Detached Home',
-        bedrooms: typeof bedrooms === 'number' ? bedrooms : undefined,
-        bathrooms: typeof bathrooms === 'number' ? bathrooms : undefined,
-        sqftBand: typeof sqftBand === 'string' ? sqftBand : undefined,
+        arrivalWindow: cleanWindow,
+        frequency: cleanFrequency,
+        propertyType: cleanPropertyType,
+        bedrooms: cleanBedrooms,
+        bathrooms: cleanBathrooms,
+        sqftBand: cleanSqftBand,
         streetAddress: cleanStreet,
         postalCode: cleanPostal,
-        entryMethod: typeof entryMethod === 'string' ? entryMethod : '',
-        addOns: Array.isArray(addOns) ? addOns : [],
-        estimatedRange: typeof estimatedRange === 'string' ? estimatedRange : undefined,
-        estimatedTotalCad: typeof estimatedTotalCad === 'number' ? estimatedTotalCad : undefined,
+        entryMethod: cleanEntryMethod,
+        addOns: cleanAddOns,
+        estimatedRange: cleanEstimatedRange,
+        estimatedTotalCad: cleanEstimatedTotalCad,
         notes: cleanNotes,
       },
     });

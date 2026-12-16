@@ -16,6 +16,7 @@ import {
   Sun,
   Moon,
   Home,
+  Mail,
   MapPin,
   User,
   Plus,
@@ -34,6 +35,12 @@ import {
   SQFT_BANDS,
   answerOptionKey,
 } from '../data/bookingOptions';
+import {
+  QUICK_SERVICE_BOXES,
+  findQuickBoxByServiceName,
+  resolveInitialBookingService,
+  validateServiceSelection,
+} from '../data/bookingServices';
 import { AddressAutocompleteInput } from '../components/AddressAutocompleteInput';
 import {
   BookingCalendarPicker,
@@ -86,6 +93,57 @@ const VOICE_EXAMPLES = [
 
 const OFFICIAL_LOGO = '/assets/aistudio/Tidyups_Cleaning_Logo_2026_25af8d08.jpeg';
 
+interface CleaningPackageTier {
+  id: 'move-out' | 'basic' | 'deep';
+  serviceName: string;
+  shortLabel: string;
+  tierKicker: string;
+  title: string;
+  subtitle: string;
+  rateSummary: string;
+  description: string;
+  accent: 'blue' | 'emerald' | 'purple';
+}
+
+const CLEANING_PACKAGE_TIERS: CleaningPackageTier[] = [
+  {
+    id: 'move-out',
+    serviceName: 'Move Out Cleaning',
+    shortLabel: 'Move-Out',
+    tierKicker: 'BLUE TIER - VACANT TURNOVER',
+    title: 'Move-Out',
+    subtitle: 'Move-Out Cleaning',
+    rateSummary: 'Min 3 Hrs (2 Cleaners) or 6 Hrs (1 Cleaner)',
+    description:
+      'Complete empty-home or condo turnover: inside oven, inside fridge, inside all cabinets & drawers, baseboards, bathrooms, and floors.',
+    accent: 'blue',
+  },
+  {
+    id: 'basic',
+    serviceName: 'Home Cleaning Services',
+    shortLabel: 'Basic',
+    tierKicker: 'EMERALD TIER - STANDARD UPKEEP',
+    title: 'Basic Clean',
+    subtitle: 'Basic Cleaning',
+    rateSummary: '1 Pro Cleaner ($52.50/hr)',
+    description:
+      'Essential residential refresh with 1 professional cleaner: kitchen counters & exterior appliances, bathrooms sanitized, dusting, HEPA vacuuming & mopping.',
+    accent: 'emerald',
+  },
+  {
+    id: 'deep',
+    serviceName: 'Deep Cleaning Services',
+    shortLabel: 'Deep Clean',
+    tierKicker: 'PURPLE TIER - HEAVY DETAIL SCRUB',
+    title: 'Deep Clean',
+    subtitle: 'Deep Cleaning',
+    rateSummary: 'Min 2 Cleaners for 2 Hrs ($105/hr)',
+    description:
+      'Intensive 2-cleaner team scrub: hand-wiped baseboards, doors, frames, light switches, heavy kitchen degreasing, and bathroom tile & grout scrub.',
+    accent: 'purple',
+  },
+];
+
 export function BookingPage({
   onNavigate,
   initialQuery,
@@ -97,11 +155,20 @@ export function BookingPage({
     [initialQuery]
   );
 
-  const [service, setService] = useState(() => {
-    const qService = params.get('service');
-    if (qService && SERVICES.some((s) => s.name === qService)) return qService;
-    return SERVICES[0].name;
-  });
+  const [service, setService] = useState(() =>
+    resolveInitialBookingService(
+      params.get('service'),
+      SERVICES.map((s) => s.name)
+    )
+  );
+  const [servicePickError, setServicePickError] = useState<string | null>(null);
+  const serviceBoxesRef = useRef<HTMLDivElement | null>(null);
+  const handleSelectService = (nextService: string) => {
+    setService(nextService);
+    if (nextService.trim()) {
+      setServicePickError(null);
+    }
+  };
   const [propertyType, setPropertyType] = useState<string>(PROPERTY_TYPES[0]);
   const [bedrooms, setBedrooms] = useState(3);
   const [bathrooms, setBathrooms] = useState(2);
@@ -302,7 +369,7 @@ export function BookingPage({
       }
 
       if (data.serviceName && SERVICES.some((s) => s.name === data.serviceName)) {
-        setService(data.serviceName);
+        handleSelectService(data.serviceName);
       }
       if (
         data.propertyType &&
@@ -540,6 +607,14 @@ export function BookingPage({
     e.preventDefault();
     setSubmitError(null);
 
+    const serviceCheck = validateServiceSelection(service);
+    if (!serviceCheck.valid) {
+      setServicePickError(serviceCheck.error);
+      setSubmitError(serviceCheck.error);
+      serviceBoxesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
     if (formSettings.preferredDateVisible && formSettings.preferredDateRequired && !preferredDate) {
       setSubmitError('Please select a preferred cleaning date on the calendar.');
       return;
@@ -594,6 +669,8 @@ export function BookingPage({
           entryMethod: effectiveEntry,
           addOns: formSettings.addOnsVisible ? selectedAddOnLabels : [],
           notes: effectiveNotes,
+          utmSource: params.get('utm_source') || undefined,
+          utmCampaign: params.get('utm_campaign') || undefined,
           requiredFields: {
             firstName: formSettings.firstNameVisible && formSettings.firstNameRequired,
             lastName: formSettings.lastNameVisible && formSettings.lastNameRequired,
@@ -746,13 +823,19 @@ export function BookingPage({
   const currentFreqLabel =
     FREQUENCIES.find((f) => f.id === frequency)?.label ?? 'One-Time';
   const currentSqftLabel = SQFT_BANDS.find((b) => b.id === sqftBand)?.label ?? '';
+  const selectedTier = CLEANING_PACKAGE_TIERS.find((t) => t.serviceName === service) ?? null;
+
+  const firstNameFilled = firstName.trim().length >= 1;
+  const lastNameFilled = lastName.trim().length >= 1;
+  const phoneFilled = phone.replace(/\D/g, '').length >= 7;
+  const emailFilled = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const notesFilled = notes.trim().length >= 2;
 
   const showContactSection =
     formSettings.firstNameVisible ||
     formSettings.lastNameVisible ||
     formSettings.phoneVisible ||
-    formSettings.emailVisible ||
-    formSettings.notesVisible;
+    formSettings.emailVisible;
 
   const showScheduleSection =
     formSettings.preferredDateVisible ||
@@ -760,12 +843,13 @@ export function BookingPage({
     formSettings.entryMethodVisible ||
     formSettings.streetAddressVisible ||
     formSettings.areaVisible ||
-    formSettings.postalCodeVisible;
+    formSettings.postalCodeVisible ||
+    formSettings.notesVisible;
 
-  const stepNumProperty = 2;
-  const stepNumSchedule = 2 + (formSettings.propertyDetailsVisible ? 1 : 0);
-  const stepNumContact =
-    stepNumSchedule + (showScheduleSection ? 1 : 0);
+  const stepNumContact = 2;
+  const stepNumProperty = 2 + (showContactSection ? 1 : 0);
+  const stepNumSchedule =
+    stepNumProperty + (formSettings.propertyDetailsVisible ? 1 : 0);
 
   return (
     <div className="pb-16">
@@ -941,41 +1025,265 @@ export function BookingPage({
       </section>
 
       {/* Main Vibrant Form & Sticky Summary */}
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-10">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-8 sm:pt-10">
+        {/* Part A: Top Service-Choice Boxes directly underneath Voice & Smart Autofill */}
+        <div
+          ref={serviceBoxesRef}
+          className={`mb-8 rounded-3xl border-2 p-5 sm:p-7 transition-all duration-200 ${
+            servicePickError
+              ? 'border-rose-500 bg-rose-50/80 dark:bg-rose-950/35 shadow-[0_0_28px_-4px_rgba(244,63,94,0.45)] ring-2 ring-rose-400/50'
+              : 'border-fuchsia-200/90 dark:border-fuchsia-800/70 bg-white dark:bg-[#150B2E] shadow-md tidyups-glow-card'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1E0A3C] dark:text-white">
+              What kind of clean do you need?
+            </h2>
+            {findQuickBoxByServiceName(service) ? (
+              <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#9333EA] dark:text-[#F472B6]">
+                <CheckCircle2 className="h-4 w-4 text-[#EC4899]" />
+                Selected: {findQuickBoxByServiceName(service)?.label}
+              </span>
+            ) : service ? (
+              <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#9333EA] dark:text-[#F472B6]">
+                <CheckCircle2 className="h-4 w-4 text-[#EC4899]" />
+                Selected: {service}
+              </span>
+            ) : (
+              <span className="text-xs sm:text-sm font-bold text-[#EC4899] dark:text-[#F472B6]">
+                Tap one option to get started
+              </span>
+            )}
+          </div>
+
+          <div
+            role="radiogroup"
+            aria-label="What kind of clean do you need?"
+            className="grid grid-cols-1 sm:grid-cols-3 gap-4"
+          >
+            {QUICK_SERVICE_BOXES.map((box) => {
+              const isSelected = findQuickBoxByServiceName(service)?.id === box.id;
+              return (
+                <button
+                  key={box.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  onClick={() => handleSelectService(box.serviceName)}
+                  className={`group relative flex min-h-[104px] flex-col justify-between rounded-2xl border-2 px-6 py-5 text-left transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#EC4899] ${
+                    isSelected
+                      ? 'border-[#EC4899] bg-gradient-to-br from-[#EC4899] via-[#C026D3] to-[#7C3AED] text-white shadow-[0_12px_30px_-8px_rgba(236,72,153,0.65)] ring-2 ring-[#F472B6]/60 scale-[1.01]'
+                      : servicePickError
+                        ? 'border-rose-400 dark:border-rose-500 bg-white dark:bg-[#1D0F3D] text-[#1E0A3C] dark:text-white hover:border-[#EC4899] hover:bg-fuchsia-50/70 dark:hover:bg-[#271352]'
+                        : 'border-fuchsia-200 dark:border-fuchsia-800/80 bg-fuchsia-50/50 dark:bg-[#1B0E38] text-[#1E0A3C] dark:text-white hover:border-[#EC4899] hover:bg-fuchsia-50 dark:hover:bg-[#25124B]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="font-display text-xl sm:text-2xl font-extrabold tracking-tight leading-snug">
+                      {box.label}
+                    </span>
+                    <span
+                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
+                        isSelected
+                          ? 'border-white bg-white text-[#9333EA]'
+                          : 'border-fuchsia-300 dark:border-fuchsia-700 bg-white/80 dark:bg-[#120826]'
+                      }`}
+                    >
+                      {isSelected && <Check className="h-4 w-4 stroke-[3]" />}
+                    </span>
+                  </div>
+                  <span
+                    className={`mt-2 block text-xs sm:text-sm font-medium ${
+                      isSelected ? 'text-pink-50' : 'text-slate-600 dark:text-fuchsia-200/80'
+                    }`}
+                  >
+                    {box.tagline}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {servicePickError && (
+            <p
+              role="alert"
+              className="mt-4 rounded-xl border border-rose-300 dark:border-rose-700 bg-white/90 dark:bg-rose-950/60 px-4 py-2.5 text-sm font-bold text-rose-700 dark:text-rose-200"
+            >
+              {servicePickError}
+            </p>
+          )}
+        </div>
+
         <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Left Column: Clean Steps (Extra Care Add-Ons moved last & muted) */}
           <div className="lg:col-span-8 space-y-6">
-            {/* Step 1: Service & Cleaning Frequency */}
-            <section className="overflow-hidden rounded-3xl border-2 border-purple-200 dark:border-purple-700/60 bg-white dark:bg-[#150B2E] shadow-sm tidyups-glow-card">
-              <div className="h-1.5 bg-gradient-to-r from-[#9333EA] to-[#EC4899]" />
-              <div className="p-6 sm:p-7 space-y-5">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#9333EA] to-[#EC4899] text-sm font-bold text-white shadow-sm">
-                    1
-                  </span>
-                  <div>
-                    <h2 className="font-display text-xl font-bold text-[#1E0A3C] dark:text-white">
-                      Choose Your Cleaning Service{formSettings.frequencyVisible ? ' & Frequency' : ''}
+            {/* Step 1: 3 Color-Coded Cleaning Package Tiers */}
+            <section className="overflow-hidden rounded-3xl border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-[#0B1020] shadow-sm dark:shadow-[0_18px_45px_-20px_rgba(15,23,42,0.95)]">
+              <div className="p-5 sm:p-7 space-y-5">
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                    <h2 className="font-display text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white uppercase">
+                      1. Choose Your Cleaning Package (3 Color-Coded Tiers){' '}
+                      <span className="text-amber-500 dark:text-amber-400">*</span>
                     </h2>
-                    <p className="text-xs text-slate-500 dark:text-fuchsia-200/75">
-                      Select from all 16 Greater Edmonton residential, move-out, and commercial packages
-                    </p>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {CLEANING_PACKAGE_TIERS.map((tier) => {
+                        const isSelected = service === tier.serviceName;
+                        const legendStyles =
+                          tier.accent === 'blue'
+                            ? isSelected
+                              ? 'border-blue-500 bg-blue-600 text-white shadow-sm'
+                              : 'border-blue-400/50 bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-200 hover:border-blue-400'
+                            : tier.accent === 'emerald'
+                              ? isSelected
+                                ? 'border-emerald-500 bg-emerald-600 text-white shadow-sm'
+                                : 'border-emerald-400/50 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-200 hover:border-emerald-400'
+                              : isSelected
+                                ? 'border-purple-500 bg-purple-600 text-white shadow-sm'
+                                : 'border-purple-400/50 bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-200 hover:border-purple-400';
+
+                        return (
+                          <button
+                            key={tier.id}
+                            type="button"
+                            onClick={() => handleSelectService(tier.serviceName)}
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${legendStyles}`}
+                          >
+                            <span
+                              className={`h-2 w-2 rounded-full ${
+                                isSelected
+                                  ? 'bg-white'
+                                  : tier.accent === 'blue'
+                                    ? 'bg-blue-500'
+                                    : tier.accent === 'emerald'
+                                      ? 'bg-emerald-500'
+                                      : 'bg-purple-500'
+                              }`}
+                            />
+                            {tier.shortLabel}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="inline-flex items-center rounded-full border border-amber-400/70 bg-amber-50 dark:bg-amber-950/45 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                      Required *
+                    </span>
                   </div>
                 </div>
 
-                <div>
+                {/* 3 Color-Coded Tier Cards */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
+                  {CLEANING_PACKAGE_TIERS.map((tier) => {
+                    const active = service === tier.serviceName;
+                    const themeClasses =
+                      tier.accent === 'blue'
+                        ? {
+                            topBar: 'bg-gradient-to-r from-[#2563EB] via-[#3B82F6] to-[#38BDF8]',
+                            card: active
+                              ? 'border-blue-500 dark:border-blue-400 bg-blue-50/60 dark:bg-[#0D1A36] shadow-[0_0_28px_-6px_rgba(59,130,246,0.5)] ring-1 ring-blue-400/50'
+                              : 'border-blue-200 dark:border-blue-900/80 bg-slate-50/70 dark:bg-[#0B1429] hover:border-blue-400 dark:hover:border-blue-500/80',
+                            dot: 'bg-blue-400',
+                            subtitle: 'text-blue-600 dark:text-sky-400',
+                            rateBox:
+                              'border-blue-300/90 dark:border-blue-600/70 bg-blue-100/70 dark:bg-blue-950/65 text-blue-900 dark:text-sky-100',
+                            radio: active
+                              ? 'border-blue-500 bg-blue-500 text-white'
+                              : 'border-slate-300 dark:border-slate-600 bg-transparent',
+                          }
+                        : tier.accent === 'emerald'
+                          ? {
+                              topBar: 'bg-gradient-to-r from-[#059669] via-[#10B981] to-[#34D399]',
+                              card: active
+                                ? 'border-emerald-500 dark:border-emerald-400 bg-emerald-50/60 dark:bg-[#09211D] shadow-[0_0_28px_-6px_rgba(16,185,129,0.5)] ring-1 ring-emerald-400/50'
+                                : 'border-emerald-200 dark:border-emerald-900/80 bg-slate-50/70 dark:bg-[#081A18] hover:border-emerald-400 dark:hover:border-emerald-500/80',
+                              dot: 'bg-emerald-400',
+                              subtitle: 'text-emerald-600 dark:text-emerald-400',
+                              rateBox:
+                                'border-emerald-300/90 dark:border-emerald-600/70 bg-emerald-100/70 dark:bg-emerald-950/65 text-emerald-900 dark:text-emerald-100',
+                              radio: active
+                                ? 'border-emerald-500 bg-emerald-500 text-white'
+                                : 'border-slate-300 dark:border-slate-600 bg-transparent',
+                            }
+                          : {
+                              topBar: 'bg-gradient-to-r from-[#7C3AED] via-[#A855F7] to-[#D946EF]',
+                              card: active
+                                ? 'border-purple-500 dark:border-purple-400 bg-purple-50/60 dark:bg-[#1A1033] shadow-[0_0_28px_-6px_rgba(168,85,247,0.5)] ring-1 ring-purple-400/50'
+                                : 'border-purple-200 dark:border-purple-900/80 bg-slate-50/70 dark:bg-[#130D26] hover:border-purple-400 dark:hover:border-purple-500/80',
+                              dot: 'bg-purple-400',
+                              subtitle: 'text-purple-600 dark:text-purple-400',
+                              rateBox:
+                                'border-purple-300/90 dark:border-purple-600/70 bg-purple-100/70 dark:bg-purple-950/65 text-purple-900 dark:text-purple-100',
+                              radio: active
+                                ? 'border-purple-500 bg-purple-500 text-white'
+                                : 'border-slate-300 dark:border-slate-600 bg-transparent',
+                            };
+
+                    return (
+                      <button
+                        key={tier.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => handleSelectService(tier.serviceName)}
+                        className={`group relative flex flex-col overflow-hidden rounded-2xl border-2 text-left transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#EC4899] ${themeClasses.card}`}
+                      >
+                        <div className={`h-1.5 w-full ${themeClasses.topBar}`} />
+                        <div className="flex flex-1 flex-col p-4 sm:p-5 space-y-3.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white/90 dark:bg-slate-950/70 px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-100 leading-tight">
+                              <span className={`h-2 w-2 shrink-0 rounded-full ${themeClasses.dot}`} />
+                              <span>{tier.tierKicker}</span>
+                            </span>
+                            <span
+                              className={`mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${themeClasses.radio}`}
+                            >
+                              {active && <Check className="h-3 w-3 stroke-[3]" />}
+                            </span>
+                          </div>
+
+                          <div>
+                            <h3 className="font-display text-xl font-extrabold text-slate-900 dark:text-white leading-tight">
+                              {tier.title}
+                            </h3>
+                            <p className={`text-sm font-bold mt-0.5 ${themeClasses.subtitle}`}>
+                              {tier.subtitle}
+                            </p>
+                          </div>
+
+                          <div
+                            className={`rounded-xl border px-3 py-2 text-xs font-extrabold tabular-nums leading-snug ${themeClasses.rateBox}`}
+                          >
+                            {tier.rateSummary}
+                          </div>
+
+                          <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300/90">
+                            {tier.description}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Compact Specialty / Commercial Package Override */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1 border-t border-slate-100 dark:border-slate-800/80">
                   <label
                     htmlFor="booking-service"
-                    className="block text-xs font-bold uppercase tracking-wider text-[#9333EA] dark:text-[#F472B6] mb-1.5"
+                    className="text-xs font-semibold text-slate-600 dark:text-slate-400"
                   >
-                    Cleaning Package
+                    Need commercial, move-in, or another specialty clean?
                   </label>
                   <select
                     id="booking-service"
                     value={service}
-                    onChange={(e) => setService(e.target.value)}
-                    className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-4 py-3 text-sm font-semibold text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
+                    onChange={(e) => handleSelectService(e.target.value)}
+                    className="sm:w-80 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0F172A] px-3.5 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:border-[#EC4899] focus:outline-none"
                   >
+                    <option value="">-- Select a cleaning package --</option>
                     {SERVICES.map((s) => (
                       <option key={s.slug} value={s.name}>
                         {s.name} — {s.category}
@@ -985,8 +1293,8 @@ export function BookingPage({
                 </div>
 
                 {formSettings.frequencyVisible && (
-                  <div>
-                    <span className="block text-xs font-bold uppercase tracking-wider text-[#9333EA] dark:text-[#F472B6] mb-2">
+                  <div className="pt-1">
+                    <span className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-2">
                       How Often?
                     </span>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -1000,13 +1308,13 @@ export function BookingPage({
                             className={`rounded-2xl border-2 px-3.5 py-3 text-left transition-all cursor-pointer ${
                               active
                                 ? 'border-[#EC4899] bg-gradient-to-br from-[#EC4899] to-[#9333EA] text-white shadow-md'
-                                : 'border-fuchsia-100 dark:border-fuchsia-900/70 bg-fuchsia-50/40 dark:bg-[#1B0E38] text-[#1E0A3C] dark:text-fuchsia-100 hover:border-[#D946EF]'
+                                : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0F172A] text-slate-800 dark:text-slate-100 hover:border-purple-400'
                             }`}
                           >
                             <span className="block text-sm font-bold">{freq.label}</span>
                             <span
                               className={`block text-[11px] mt-0.5 ${
-                                active ? 'text-pink-100' : 'text-slate-500 dark:text-fuchsia-300/70'
+                                active ? 'text-pink-100' : 'text-slate-500 dark:text-slate-400'
                               }`}
                             >
                               {freq.sub}
@@ -1019,6 +1327,231 @@ export function BookingPage({
                 )}
               </div>
             </section>
+
+            {/* Step 2: Your Name & Contact Information (Each Box Lights Up When Filled) */}
+            {showContactSection && (
+              <section className="rounded-3xl border border-slate-200/90 dark:border-slate-800/90 bg-slate-50/70 dark:bg-[#070B16] p-5 sm:p-7 space-y-5 shadow-sm">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-500/60 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
+                    <User className="h-4 w-4" />
+                  </span>
+                  <h2 className="font-display text-base sm:text-lg font-extrabold tracking-tight uppercase text-emerald-700 dark:text-emerald-400">
+                    {stepNumContact}. Your Name &amp; Contact Information (Each Box Lights Up When Filled)
+                  </h2>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {formSettings.firstNameVisible && (
+                    <div
+                      className={`rounded-2xl border-2 p-4 transition-all duration-200 ${
+                        firstNameFilled
+                          ? 'border-emerald-400 bg-emerald-50/75 dark:bg-[#09221F] shadow-[0_0_24px_-4px_rgba(16,185,129,0.45)] ring-1 ring-emerald-400/40'
+                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1120]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-2.5">
+                        <label
+                          htmlFor="booking-first-name"
+                          className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white"
+                        >
+                          First Name{' '}
+                          {formSettings.firstNameRequired && (
+                            <span className="text-amber-500 dark:text-amber-400">*</span>
+                          )}
+                        </label>
+                        {firstNameFilled ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/70 bg-emerald-100 dark:bg-emerald-900/70 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-200 whitespace-nowrap">
+                            <Check className="h-3 w-3 stroke-[3]" />
+                            Filled
+                          </span>
+                        ) : formSettings.firstNameRequired ? (
+                          <span className="rounded-full border border-amber-400/70 bg-amber-50 dark:bg-amber-950/50 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-300 whitespace-nowrap">
+                            Required *
+                          </span>
+                        ) : (
+                          <span className="rounded-full border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/80 px-2.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                            Optional
+                          </span>
+                        )}
+                      </div>
+                      <input
+                        id="booking-first-name"
+                        type="text"
+                        required={formSettings.firstNameRequired}
+                        autoComplete="given-name"
+                        value={firstName}
+                        onChange={(e) => setFirstName(e.target.value)}
+                        placeholder="e.g. Sarah"
+                        maxLength={60}
+                        className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none transition-colors ${
+                          firstNameFilled
+                            ? 'border-emerald-400/80 bg-white dark:bg-[#071917] focus:border-emerald-400'
+                            : 'border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#070B16] focus:border-emerald-400'
+                        }`}
+                      />
+                    </div>
+                  )}
+
+                  {formSettings.lastNameVisible && (
+                    <div
+                      className={`rounded-2xl border-2 p-4 transition-all duration-200 ${
+                        lastNameFilled
+                          ? 'border-emerald-400 bg-emerald-50/75 dark:bg-[#09221F] shadow-[0_0_24px_-4px_rgba(16,185,129,0.45)] ring-1 ring-emerald-400/40'
+                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1120]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-2.5">
+                        <label
+                          htmlFor="booking-last-name"
+                          className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white"
+                        >
+                          Last Name{' '}
+                          {formSettings.lastNameRequired && (
+                            <span className="text-amber-500 dark:text-amber-400">*</span>
+                          )}
+                        </label>
+                        {lastNameFilled ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/70 bg-emerald-100 dark:bg-emerald-900/70 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-200 whitespace-nowrap">
+                            <Check className="h-3 w-3 stroke-[3]" />
+                            Filled
+                          </span>
+                        ) : formSettings.lastNameRequired ? (
+                          <span className="rounded-full border border-amber-400/70 bg-amber-50 dark:bg-amber-950/50 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-300 whitespace-nowrap">
+                            Required *
+                          </span>
+                        ) : (
+                          <span className="rounded-full border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/80 px-2.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                            Optional
+                          </span>
+                        )}
+                      </div>
+                      <input
+                        id="booking-last-name"
+                        type="text"
+                        required={formSettings.lastNameRequired}
+                        autoComplete="family-name"
+                        value={lastName}
+                        onChange={(e) => setLastName(e.target.value)}
+                        placeholder="e.g. Jenkins"
+                        maxLength={60}
+                        className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none transition-colors ${
+                          lastNameFilled
+                            ? 'border-emerald-400/80 bg-white dark:bg-[#071917] focus:border-emerald-400'
+                            : 'border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#070B16] focus:border-emerald-400'
+                        }`}
+                      />
+                    </div>
+                  )}
+
+                  {formSettings.phoneVisible && (
+                    <div
+                      className={`rounded-2xl border-2 p-4 transition-all duration-200 ${
+                        phoneFilled
+                          ? 'border-emerald-400 bg-emerald-50/75 dark:bg-[#09221F] shadow-[0_0_24px_-4px_rgba(16,185,129,0.45)] ring-1 ring-emerald-400/40'
+                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1120]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-2.5">
+                        <label
+                          htmlFor="booking-phone"
+                          className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white"
+                        >
+                          Mobile Number (For Quote){' '}
+                          {formSettings.phoneRequired && (
+                            <span className="text-amber-500 dark:text-amber-400">*</span>
+                          )}
+                        </label>
+                        {phoneFilled ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/70 bg-emerald-100 dark:bg-emerald-900/70 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-200 whitespace-nowrap">
+                            <Check className="h-3 w-3 stroke-[3]" />
+                            Filled
+                          </span>
+                        ) : formSettings.phoneRequired ? (
+                          <span className="rounded-full border border-amber-400/70 bg-amber-50 dark:bg-amber-950/50 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-300 whitespace-nowrap">
+                            Required *
+                          </span>
+                        ) : (
+                          <span className="rounded-full border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/80 px-2.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                            Optional
+                          </span>
+                        )}
+                      </div>
+                      <input
+                        id="booking-phone"
+                        type="tel"
+                        required={formSettings.phoneRequired}
+                        autoComplete="tel"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="e.g. (780) 555-0199"
+                        className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none transition-colors ${
+                          phoneFilled
+                            ? 'border-emerald-400/80 bg-white dark:bg-[#071917] focus:border-emerald-400'
+                            : 'border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#070B16] focus:border-emerald-400'
+                        }`}
+                      />
+                    </div>
+                  )}
+
+                  {formSettings.emailVisible && (
+                    <div
+                      className={`rounded-2xl border-2 p-4 transition-all duration-200 ${
+                        emailFilled
+                          ? 'border-emerald-400 bg-emerald-50/75 dark:bg-[#09221F] shadow-[0_0_24px_-4px_rgba(16,185,129,0.45)] ring-1 ring-emerald-400/40'
+                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1120]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-2.5">
+                        <label
+                          htmlFor="booking-email"
+                          className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white"
+                        >
+                          Email Address (For Official Quote){' '}
+                          {formSettings.emailRequired && (
+                            <span className="text-amber-500 dark:text-amber-400">*</span>
+                          )}
+                        </label>
+                        {emailFilled ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/70 bg-emerald-100 dark:bg-emerald-900/70 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-200 whitespace-nowrap">
+                            <Check className="h-3 w-3 stroke-[3]" />
+                            Filled
+                          </span>
+                        ) : formSettings.emailRequired ? (
+                          <span className="rounded-full border border-amber-400/70 bg-amber-50 dark:bg-amber-950/50 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-300 whitespace-nowrap">
+                            Required *
+                          </span>
+                        ) : (
+                          <span className="rounded-full border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/80 px-2.5 py-0.5 text-[10px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                            Optional
+                          </span>
+                        )}
+                      </div>
+                      <div className="relative">
+                        <Mail
+                          className={`pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 transition-colors ${
+                            emailFilled ? 'text-emerald-500' : 'text-sky-500'
+                          }`}
+                        />
+                        <input
+                          id="booking-email"
+                          type="email"
+                          required={formSettings.emailRequired}
+                          autoComplete="email"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="sarah@example.com"
+                          className={`w-full rounded-xl border pl-10 pr-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none transition-colors ${
+                            emailFilled
+                              ? 'border-emerald-400/80 bg-white dark:bg-[#071917] focus:border-emerald-400'
+                              : 'border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#070B16] focus:border-emerald-400'
+                          }`}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </section>
+            )}
 
             {/* Step 2: Home & Property Details (Interactive Steppers) */}
             {formSettings.propertyDetailsVisible && (
@@ -1364,149 +1897,14 @@ export function BookingPage({
                       )}
                     </div>
                   )}
-                </div>
-              </section>
-            )}
-
-            {/* Step 4: Contact Info */}
-            {showContactSection && (
-              <section className="overflow-hidden rounded-3xl border-2 border-purple-200 dark:border-purple-700/60 bg-white dark:bg-[#150B2E] shadow-sm tidyups-glow-card">
-                <div className="h-1.5 bg-gradient-to-r from-[#7C3AED] via-[#EC4899] to-[#F59E0B]" />
-                <div className="p-6 sm:p-7 space-y-5">
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#7C3AED] to-[#EC4899] text-sm font-bold text-white shadow-sm">
-                      {stepNumContact}
-                    </span>
-                    <div>
-                      <h2 className="font-display text-xl font-bold text-[#1E0A3C] dark:text-white">
-                        Your Contact Information
-                      </h2>
-                      <p className="text-xs text-slate-500 dark:text-fuchsia-200/75">
-                        Where should our Edmonton dispatch desk send your quote &amp; crew confirmation?
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {formSettings.firstNameVisible && (
-                      <div>
-                        <label
-                          htmlFor="booking-first-name"
-                          className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
-                        >
-                          First Name{' '}
-                          {formSettings.firstNameRequired ? (
-                            <span className="text-[#EC4899]">*</span>
-                          ) : (
-                            <span className="font-normal text-slate-400">(Optional)</span>
-                          )}
-                        </label>
-                        <div className="relative">
-                          <User className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#9333EA]" />
-                          <input
-                            id="booking-first-name"
-                            type="text"
-                            required={formSettings.firstNameRequired}
-                            autoComplete="given-name"
-                            value={firstName}
-                            onChange={(e) => setFirstName(e.target.value)}
-                            placeholder="Jordan"
-                            maxLength={60}
-                            className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] pl-9 pr-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {formSettings.lastNameVisible && (
-                      <div>
-                        <label
-                          htmlFor="booking-last-name"
-                          className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
-                        >
-                          Last Name{' '}
-                          {formSettings.lastNameRequired ? (
-                            <span className="text-[#EC4899]">*</span>
-                          ) : (
-                            <span className="font-normal text-slate-400">(Optional)</span>
-                          )}
-                        </label>
-                        <div className="relative">
-                          <User className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#9333EA]" />
-                          <input
-                            id="booking-last-name"
-                            type="text"
-                            required={formSettings.lastNameRequired}
-                            autoComplete="family-name"
-                            value={lastName}
-                            onChange={(e) => setLastName(e.target.value)}
-                            placeholder="Taylor"
-                            maxLength={60}
-                            className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] pl-9 pr-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {formSettings.phoneVisible && (
-                      <div>
-                        <label
-                          htmlFor="booking-phone"
-                          className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
-                        >
-                          Phone Number{' '}
-                          {formSettings.phoneRequired ? (
-                            <span className="text-[#EC4899]">*</span>
-                          ) : (
-                            <span className="font-normal text-slate-400">(Optional)</span>
-                          )}
-                        </label>
-                        <input
-                          id="booking-phone"
-                          type="tel"
-                          required={formSettings.phoneRequired}
-                          autoComplete="tel"
-                          value={phone}
-                          onChange={(e) => setPhone(e.target.value)}
-                          placeholder="(780) 555-0192"
-                          className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
-                        />
-                      </div>
-                    )}
-
-                    {formSettings.emailVisible && (
-                      <div>
-                        <label
-                          htmlFor="booking-email"
-                          className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
-                        >
-                          Email Address{' '}
-                          {formSettings.emailRequired ? (
-                            <span className="text-[#EC4899]">*</span>
-                          ) : (
-                            <span className="font-normal text-slate-400">(Optional)</span>
-                          )}
-                        </label>
-                        <input
-                          id="booking-email"
-                          type="email"
-                          required={formSettings.emailRequired}
-                          autoComplete="email"
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          placeholder={
-                            formSettings.emailRequired
-                              ? 'you@example.com'
-                              : 'you@example.com (optional)'
-                          }
-                          className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
-                        />
-                      </div>
-                    )}
-                  </div>
-
                   {formSettings.notesVisible && (
-                    <div>
+                    <div
+                      className={`rounded-2xl border-2 p-4 transition-all duration-200 ${
+                        notesFilled
+                          ? 'border-emerald-400 bg-emerald-50/60 dark:bg-[#09221F] shadow-[0_0_20px_-6px_rgba(16,185,129,0.4)]'
+                          : 'border-fuchsia-200/80 dark:border-fuchsia-800/60 bg-fuchsia-50/30 dark:bg-[#1B0E38]/60'
+                      }`}
+                    >
                       <label
                         htmlFor="booking-notes"
                         className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
@@ -1525,21 +1923,15 @@ export function BookingPage({
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
                         placeholder="Any pets, parking tips, or priority focus areas..."
-                        className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
+                        className="w-full rounded-xl border border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#150B2E] px-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-emerald-400 focus:outline-none"
                       />
                     </div>
-                  )}
-
-                  {submitError && (
-                    <p className="rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 px-4 py-3 text-sm font-semibold text-rose-700 dark:text-rose-200">
-                      {submitError}
-                    </p>
                   )}
                 </div>
               </section>
             )}
 
-            {!showContactSection && submitError && (
+            {submitError && (
               <p className="rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 px-4 py-3 text-sm font-semibold text-rose-700 dark:text-rose-200">
                 {submitError}
               </p>
@@ -1613,12 +2005,27 @@ export function BookingPage({
           {/* Right Column: Vibrant Sticky Summary Card (Zero Public Prices) */}
           <aside className="lg:col-span-4 lg:sticky lg:top-24">
             <div className="overflow-hidden rounded-3xl border-2 border-fuchsia-300 dark:border-fuchsia-700 bg-white dark:bg-[#150B2E] shadow-xl tidyups-glow-card">
-              <div className="bg-gradient-to-r from-[#7C3AED] via-[#C026D3] to-[#EC4899] p-5 text-white">
-                <p className="text-[11px] font-bold uppercase tracking-widest text-cyan-200">
-                  Live Booking Summary
+              <div
+                className={`p-5 text-white ${
+                  selectedTier?.accent === 'blue'
+                    ? 'bg-gradient-to-r from-[#1D4ED8] via-[#2563EB] to-[#0EA5E9]'
+                    : selectedTier?.accent === 'emerald'
+                      ? 'bg-gradient-to-r from-[#047857] via-[#059669] to-[#10B981]'
+                      : 'bg-gradient-to-r from-[#7C3AED] via-[#A855F7] to-[#EC4899]'
+                }`}
+              >
+                <p className="text-[11px] font-bold uppercase tracking-widest text-white/80">
+                  {selectedTier ? selectedTier.tierKicker : 'Live Booking Summary'}
                 </p>
-                <h2 className="font-display text-xl font-bold mt-1 leading-snug">{service}</h2>
-                <p className="text-xs text-pink-100 mt-1">
+                <h2 className="font-display text-xl font-bold mt-1 leading-snug">
+                  {selectedTier ? selectedTier.title : service || 'Choose a Cleaning Package'}
+                </h2>
+                {selectedTier && (
+                  <p className="text-xs font-bold text-white/95 mt-1 tabular-nums">
+                    {selectedTier.rateSummary}
+                  </p>
+                )}
+                <p className="text-xs text-white/85 mt-1">
                   {currentFreqLabel}
                   {formSettings.propertyDetailsVisible ? ` · ${propertyType}` : ''}
                 </p>
