@@ -207,10 +207,16 @@ export function BookingFormTogglesPanel({
           {(
             [
               {
-                label: 'Full Name',
-                desc: 'Customer name field on the booking form.',
-                visibleKey: 'fullNameVisible',
-                requiredKey: 'fullNameRequired',
+                label: 'First Name',
+                desc: 'Customer first name field on the booking form.',
+                visibleKey: 'firstNameVisible',
+                requiredKey: 'firstNameRequired',
+              },
+              {
+                label: 'Last Name',
+                desc: 'Customer last name field on the booking form.',
+                visibleKey: 'lastNameVisible',
+                requiredKey: 'lastNameRequired',
               },
               {
                 label: 'Phone Number',

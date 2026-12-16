@@ -192,6 +192,10 @@ export interface BookingFormSettings {
   voiceAssistantVisible: boolean;
   frequencyVisible: boolean;
   areaVisible: boolean;
+  firstNameVisible: boolean;
+  firstNameRequired: boolean;
+  lastNameVisible: boolean;
+  lastNameRequired: boolean;
   fullNameVisible: boolean;
   fullNameRequired: boolean;
   phoneVisible: boolean;
@@ -219,6 +223,10 @@ export const DEFAULT_BOOKING_FORM_SETTINGS: BookingFormSettings = {
   voiceAssistantVisible: true,
   frequencyVisible: true,
   areaVisible: true,
+  firstNameVisible: true,
+  firstNameRequired: true,
+  lastNameVisible: true,
+  lastNameRequired: true,
   fullNameVisible: true,
   fullNameRequired: true,
   phoneVisible: true,
@@ -245,6 +253,8 @@ export const DEFAULT_BOOKING_FORM_SETTINGS: BookingFormSettings = {
 export interface BookingDoc {
   id: string;
   confirmationCode: string;
+  firstName?: string;
+  lastName?: string;
   fullName?: string;
   email?: string;
   phone?: string;
@@ -336,6 +346,8 @@ export interface OwnerWorkspaceDoc {
 
 export async function saveBookingToFirestore(input: {
   confirmationCode: string;
+  firstName?: string;
+  lastName?: string;
   fullName?: string;
   email?: string;
   phone?: string;
@@ -357,12 +369,19 @@ export async function saveBookingToFirestore(input: {
 }): Promise<string> {
   const path = 'bookings';
   try {
-    const cleanFullName = clampStr(input.fullName, 120);
+    const cleanFirstName = clampStr(input.firstName, 60);
+    const cleanLastName = clampStr(input.lastName, 60);
+    const computedFullName = clampStr(
+      [cleanFirstName, cleanLastName].filter(Boolean).join(' ') || input.fullName,
+      120
+    );
     const cleanEmail = clampStr(input.email, 160);
     const cleanPhone = clampStr(input.phone, 40);
     const payload: Record<string, unknown> = {
       confirmationCode: cleanCode(input.confirmationCode, 'TDU'),
-      fullName: cleanFullName,
+      firstName: cleanFirstName,
+      lastName: cleanLastName,
+      fullName: computedFullName,
       email: cleanEmail,
       phone: cleanPhone,
       area: clampStr(input.area || 'Edmonton', 80),
@@ -734,6 +753,30 @@ function normalizeBookingFormSettings(raw?: Partial<BookingFormSettings> | null)
       typeof raw?.areaVisible === 'boolean'
         ? raw.areaVisible
         : DEFAULT_BOOKING_FORM_SETTINGS.areaVisible,
+    firstNameVisible:
+      typeof raw?.firstNameVisible === 'boolean'
+        ? raw.firstNameVisible
+        : typeof raw?.fullNameVisible === 'boolean'
+          ? raw.fullNameVisible
+          : DEFAULT_BOOKING_FORM_SETTINGS.firstNameVisible,
+    firstNameRequired:
+      typeof raw?.firstNameRequired === 'boolean'
+        ? raw.firstNameRequired
+        : typeof raw?.fullNameRequired === 'boolean'
+          ? raw.fullNameRequired
+          : DEFAULT_BOOKING_FORM_SETTINGS.firstNameRequired,
+    lastNameVisible:
+      typeof raw?.lastNameVisible === 'boolean'
+        ? raw.lastNameVisible
+        : typeof raw?.fullNameVisible === 'boolean'
+          ? raw.fullNameVisible
+          : DEFAULT_BOOKING_FORM_SETTINGS.lastNameVisible,
+    lastNameRequired:
+      typeof raw?.lastNameRequired === 'boolean'
+        ? raw.lastNameRequired
+        : typeof raw?.fullNameRequired === 'boolean'
+          ? raw.fullNameRequired
+          : DEFAULT_BOOKING_FORM_SETTINGS.lastNameRequired,
     fullNameVisible:
       typeof raw?.fullNameVisible === 'boolean'
         ? raw.fullNameVisible
@@ -843,10 +886,17 @@ export async function saveBookingFormSettings(settings: BookingFormSettings): Pr
   const path = 'app_settings/booking_form';
   const ref = doc(db, 'app_settings', 'booking_form');
   const normalized = normalizeBookingFormSettings(settings);
-  // Ensure hidden fields can never remain marked as required
+  const firstNameRequired = normalized.firstNameVisible ? normalized.firstNameRequired : false;
+  const lastNameRequired = normalized.lastNameVisible ? normalized.lastNameRequired : false;
+  const fullNameVisible = normalized.firstNameVisible || normalized.lastNameVisible;
+  const fullNameRequired = firstNameRequired || lastNameRequired;
+
   const sanitized: BookingFormSettings = {
     ...normalized,
-    fullNameRequired: normalized.fullNameVisible ? normalized.fullNameRequired : false,
+    firstNameRequired,
+    lastNameRequired,
+    fullNameVisible,
+    fullNameRequired,
     phoneRequired: normalized.phoneVisible ? normalized.phoneRequired : false,
     emailRequired: normalized.emailVisible ? normalized.emailRequired : false,
     streetAddressRequired: normalized.streetAddressVisible ? normalized.streetAddressRequired : false,

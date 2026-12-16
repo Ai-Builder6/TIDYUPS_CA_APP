@@ -369,7 +369,8 @@ export async function syncOperationsToSheet(
         [
           'Confirmation Code',
           'Status',
-          'Customer Name',
+          'First Name',
+          'Last Name',
           'Email',
           'Phone',
           'Service',
@@ -383,23 +384,30 @@ export async function syncOperationsToSheet(
           'Owner Quote (CAD)',
           'Notes',
         ],
-        ...bookings.map((b) => [
-          b.confirmationCode,
-          b.status,
-          b.fullName || '',
-          b.email || '',
-          b.phone || '',
-          b.service,
-          b.area,
-          b.preferredDate || '',
-          b.arrivalWindow || '',
-          b.frequency || '',
-          b.propertyType || '',
-          b.streetAddress || '',
-          b.postalCode || '',
-          b.estimatedTotalCad ?? 'Dispatch Quote',
-          b.notes || '',
-        ]),
+        ...bookings.map((b) => {
+          const fallbackParts = (b.fullName || '').trim().split(/\s+/).filter(Boolean);
+          const first = b.firstName || fallbackParts[0] || '';
+          const last =
+            b.lastName || (fallbackParts.length > 1 ? fallbackParts.slice(1).join(' ') : '');
+          return [
+            b.confirmationCode,
+            b.status,
+            first,
+            last,
+            b.email || '',
+            b.phone || '',
+            b.service,
+            b.area,
+            b.preferredDate || '',
+            b.arrivalWindow || '',
+            b.frequency || '',
+            b.propertyType || '',
+            b.streetAddress || '',
+            b.postalCode || '',
+            b.estimatedTotalCad ?? 'Dispatch Quote',
+            b.notes || '',
+          ];
+        }),
       ],
     });
   }

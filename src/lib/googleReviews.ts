@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 export const FALLBACK_GOOGLE_MAPS_URL = 'https://maps.app.goo.gl/EyW8hc4kkFQ2CeVg8';
-export const BOOK_CLEANING_URL = 'https://app.tidyupscleaning.com/booking';
+export const BOOK_CLEANING_URL = '/booking';
 
 export interface GoogleReviewItem {
   authorFirstName: string;

@@ -1003,6 +1003,8 @@ Also return:
               preferredDate: { type: Type.STRING },
               arrivalWindow: { type: Type.STRING },
               entryMethod: { type: Type.STRING },
+              firstName: { type: Type.STRING },
+              lastName: { type: Type.STRING },
               fullName: { type: Type.STRING },
               phone: { type: Type.STRING },
               email: { type: Type.STRING },
@@ -1031,6 +1033,8 @@ Also return:
   // 6. Booking Request Endpoint with server-side validation
   app.post('/api/booking', (req, res) => {
     const {
+      firstName,
+      lastName,
       fullName,
       email,
       phone,
@@ -1052,7 +1056,11 @@ Also return:
       estimatedTotalCad,
     } = req.body ?? {};
 
-    const cleanName = typeof fullName === 'string' ? fullName.trim() : '';
+    const cleanFirstName = typeof firstName === 'string' ? firstName.trim().slice(0, 60) : '';
+    const cleanLastName = typeof lastName === 'string' ? lastName.trim().slice(0, 60) : '';
+    const legacyFullName = typeof fullName === 'string' ? fullName.trim().slice(0, 120) : '';
+    const cleanName =
+      [cleanFirstName, cleanLastName].filter(Boolean).join(' ').slice(0, 120) || legacyFullName;
     const cleanEmail = typeof email === 'string' ? email.trim() : '';
     const cleanPhone = typeof phone === 'string' ? phone.trim() : '';
     const cleanStreet = typeof streetAddress === 'string' ? streetAddress.trim() : '';
@@ -1065,7 +1073,16 @@ Also return:
         ? (req.body.requiredFields as Record<string, unknown>)
         : {};
 
-    const requireName = requiredFields.fullName !== false;
+    const hasSplitNameToggle =
+      'firstName' in requiredFields || 'lastName' in requiredFields;
+    const requireFirstName = hasSplitNameToggle
+      ? requiredFields.firstName === true
+      : requiredFields.fullName !== false && (typeof firstName === 'string' || !legacyFullName);
+    const requireLastName = hasSplitNameToggle
+      ? requiredFields.lastName === true
+      : false;
+    const requireLegacyName = !hasSplitNameToggle && requiredFields.fullName !== false;
+
     const requirePhone = requiredFields.phone !== false;
     const requireEmail = requiredFields.email === true;
     const requireStreet = requiredFields.streetAddress === true;
@@ -1073,8 +1090,14 @@ Also return:
     const requireDate = requiredFields.preferredDate === true;
     const requireNotes = requiredFields.notes === true;
 
-    if (requireName && cleanName.length < 2) {
-      return res.status(400).json({ error: 'Please enter your full name.' });
+    if (requireFirstName && cleanFirstName.length < 1 && !legacyFullName) {
+      return res.status(400).json({ error: 'Please enter your first name.' });
+    }
+    if (requireLastName && cleanLastName.length < 1) {
+      return res.status(400).json({ error: 'Please enter your last name.' });
+    }
+    if (requireLegacyName && cleanName.length < 2) {
+      return res.status(400).json({ error: 'Please enter your first and last name.' });
     }
     if (requireEmail && !cleanEmail) {
       return res.status(400).json({ error: 'Please enter your email address.' });
@@ -1110,6 +1133,8 @@ Also return:
       confirmationCode,
       receivedAt: new Date().toISOString(),
       summary: {
+        firstName: cleanFirstName,
+        lastName: cleanLastName,
         fullName: cleanName,
         email: cleanEmail,
         phone: cleanPhone,

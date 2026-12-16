@@ -701,7 +701,12 @@ export function OwnerHubPage({ onNavigate }: OwnerHubPageProps) {
               </p>
             ) : (
               <div className="divide-y divide-purple-50 dark:divide-purple-900/50">
-                {bookings.map((b) => (
+                {bookings.map((b) => {
+                  const displayName =
+                    [b.firstName, b.lastName].filter(Boolean).join(' ') ||
+                    b.fullName ||
+                    'Guest Customer';
+                  return (
                   <div key={b.id} className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -709,7 +714,7 @@ export function OwnerHubPage({ onNavigate }: OwnerHubPageProps) {
                           {b.confirmationCode}
                         </span>
                         <span className="font-semibold text-[#1A0B2E] dark:text-white">
-                          {b.fullName || 'Guest Customer'}
+                          {displayName}
                         </span>
                         <span className="text-slate-500">·</span>
                         <span className="text-slate-600 dark:text-purple-200/80">{b.service}</span>
@@ -749,7 +754,7 @@ export function OwnerHubPage({ onNavigate }: OwnerHubPageProps) {
                         onClick={() =>
                           setPendingConfirm({
                             title: `Delete booking ${b.confirmationCode}?`,
-                            description: `Permanently delete ${b.fullName || 'this customer'}'s booking record from Firestore. This cannot be undone.`,
+                            description: `Permanently delete ${displayName}'s booking record from Firestore. This cannot be undone.`,
                             confirmLabel: 'Delete Booking',
                             isDestructive: true,
                             onConfirm: () => deleteBookingRecord(b.id),
@@ -762,7 +767,8 @@ export function OwnerHubPage({ onNavigate }: OwnerHubPageProps) {
                       </button>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </section>

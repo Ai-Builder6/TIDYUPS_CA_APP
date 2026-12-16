@@ -123,7 +123,8 @@ export function BookingPage({
     return 'Edmonton';
   });
   const [postalCode, setPostalCode] = useState('');
-  const [fullName, setFullName] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [notes, setNotes] = useState('');
@@ -336,7 +337,15 @@ export function BookingPage({
       ) {
         setEntryMethod(data.entryMethod);
       }
-      if (data.fullName) setFullName(data.fullName);
+      if (data.firstName) setFirstName(data.firstName);
+      if (data.lastName) setLastName(data.lastName);
+      if (!data.firstName && !data.lastName && typeof data.fullName === 'string' && data.fullName.trim()) {
+        const parts = data.fullName.trim().split(/\s+/);
+        setFirstName(parts[0] || '');
+        if (parts.length > 1) {
+          setLastName(parts.slice(1).join(' '));
+        }
+      }
       if (data.phone) setPhone(data.phone);
       if (data.email) setEmail(data.email);
       if (data.streetAddress) setStreetAddress(data.streetAddress);
@@ -546,7 +555,9 @@ export function BookingPage({
       : 'One-Time';
 
     try {
-      const effectiveName = formSettings.fullNameVisible ? fullName.trim() : '';
+      const effectiveFirstName = formSettings.firstNameVisible ? firstName.trim() : '';
+      const effectiveLastName = formSettings.lastNameVisible ? lastName.trim() : '';
+      const effectiveFullName = [effectiveFirstName, effectiveLastName].filter(Boolean).join(' ');
       const effectiveEmail = formSettings.emailVisible ? email.trim() : '';
       const effectivePhone = formSettings.phoneVisible ? phone.trim() : '';
       const effectiveStreet = formSettings.streetAddressVisible ? streetAddress.trim() : '';
@@ -564,7 +575,9 @@ export function BookingPage({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          fullName: effectiveName,
+          firstName: effectiveFirstName,
+          lastName: effectiveLastName,
+          fullName: effectiveFullName,
           email: effectiveEmail,
           phone: effectivePhone,
           area: effectiveArea,
@@ -582,7 +595,8 @@ export function BookingPage({
           addOns: formSettings.addOnsVisible ? selectedAddOnLabels : [],
           notes: effectiveNotes,
           requiredFields: {
-            fullName: formSettings.fullNameVisible && formSettings.fullNameRequired,
+            firstName: formSettings.firstNameVisible && formSettings.firstNameRequired,
+            lastName: formSettings.lastNameVisible && formSettings.lastNameRequired,
             phone: formSettings.phoneVisible && formSettings.phoneRequired,
             email: formSettings.emailVisible && formSettings.emailRequired,
             streetAddress: formSettings.streetAddressVisible && formSettings.streetAddressRequired,
@@ -601,7 +615,9 @@ export function BookingPage({
       try {
         await saveBookingToFirestore({
           confirmationCode: data.confirmationCode,
-          fullName: effectiveName,
+          firstName: effectiveFirstName,
+          lastName: effectiveLastName,
+          fullName: effectiveFullName,
           email: effectiveEmail,
           phone: effectivePhone,
           area: effectiveArea,
@@ -732,7 +748,8 @@ export function BookingPage({
   const currentSqftLabel = SQFT_BANDS.find((b) => b.id === sqftBand)?.label ?? '';
 
   const showContactSection =
-    formSettings.fullNameVisible ||
+    formSettings.firstNameVisible ||
+    formSettings.lastNameVisible ||
     formSettings.phoneVisible ||
     formSettings.emailVisible ||
     formSettings.notesVisible;
@@ -1370,15 +1387,15 @@ export function BookingPage({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    {formSettings.fullNameVisible && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {formSettings.firstNameVisible && (
                       <div>
                         <label
-                          htmlFor="booking-name"
+                          htmlFor="booking-first-name"
                           className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
                         >
-                          Full Name{' '}
-                          {formSettings.fullNameRequired ? (
+                          First Name{' '}
+                          {formSettings.firstNameRequired ? (
                             <span className="text-[#EC4899]">*</span>
                           ) : (
                             <span className="font-normal text-slate-400">(Optional)</span>
@@ -1387,13 +1404,44 @@ export function BookingPage({
                         <div className="relative">
                           <User className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#9333EA]" />
                           <input
-                            id="booking-name"
+                            id="booking-first-name"
                             type="text"
-                            required={formSettings.fullNameRequired}
-                            autoComplete="name"
-                            value={fullName}
-                            onChange={(e) => setFullName(e.target.value)}
-                            placeholder="Jordan Taylor"
+                            required={formSettings.firstNameRequired}
+                            autoComplete="given-name"
+                            value={firstName}
+                            onChange={(e) => setFirstName(e.target.value)}
+                            placeholder="Jordan"
+                            maxLength={60}
+                            className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] pl-9 pr-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {formSettings.lastNameVisible && (
+                      <div>
+                        <label
+                          htmlFor="booking-last-name"
+                          className="block text-xs font-bold text-slate-700 dark:text-fuchsia-200 mb-1.5"
+                        >
+                          Last Name{' '}
+                          {formSettings.lastNameRequired ? (
+                            <span className="text-[#EC4899]">*</span>
+                          ) : (
+                            <span className="font-normal text-slate-400">(Optional)</span>
+                          )}
+                        </label>
+                        <div className="relative">
+                          <User className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#9333EA]" />
+                          <input
+                            id="booking-last-name"
+                            type="text"
+                            required={formSettings.lastNameRequired}
+                            autoComplete="family-name"
+                            value={lastName}
+                            onChange={(e) => setLastName(e.target.value)}
+                            placeholder="Taylor"
+                            maxLength={60}
                             className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] pl-9 pr-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
                           />
                         </div>

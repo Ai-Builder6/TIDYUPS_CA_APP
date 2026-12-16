@@ -7,7 +7,6 @@ import {
   Star,
 } from 'lucide-react';
 import {
-  BOOK_CLEANING_URL,
   FALLBACK_GOOGLE_MAPS_URL,
   sanitizeExternalHttpUrl,
   useGoogleReviews,
@@ -68,7 +67,7 @@ export function StarRatingRow({ rating }: { rating: number }) {
   );
 }
 
-export function ReviewsPage({ onNavigate: _onNavigate }: ReviewsPageProps) {
+export function ReviewsPage({ onNavigate }: ReviewsPageProps) {
   const { data, loading } = useGoogleReviews();
 
   // Google Places API (New) Place Details returns up to 5 reviews sorted by relevance by Google.
@@ -203,14 +202,15 @@ export function ReviewsPage({ onNavigate: _onNavigate }: ReviewsPageProps) {
               <ExternalLink className="h-4 w-4 text-[#EC4899]" />
             </a>
 
-            <a
-              href={BOOK_CLEANING_URL}
-              className="inline-flex items-center gap-2 rounded-2xl tidyups-btn-primary px-6 py-3 text-sm font-bold shadow-md"
+            <button
+              type="button"
+              onClick={() => onNavigate?.('/booking')}
+              className="inline-flex items-center gap-2 rounded-2xl tidyups-btn-primary px-6 py-3 text-sm font-bold shadow-md cursor-pointer"
             >
               <Sparkles className="h-4 w-4" />
               Book a cleaning
               <ArrowRight className="h-4 w-4" />
-            </a>
+            </button>
           </div>
         </div>
       </section>

@@ -67,13 +67,15 @@ service cloud.firestore {
           'confirmationCode', 'area', 'service', 'status', 'createdAt'
         ]) &&
         data.keys().hasOnly([
-          'confirmationCode', 'fullName', 'email', 'phone', 'area', 'service',
+          'confirmationCode', 'firstName', 'lastName', 'fullName', 'email', 'phone', 'area', 'service',
           'preferredDate', 'arrivalWindow', 'frequency', 'propertyType',
           'bedrooms', 'bathrooms', 'sqftBand', 'streetAddress', 'postalCode',
           'entryMethod', 'addOns', 'estimatedTotalCad', 'notes', 'status',
           'createdAt', 'updatedAt'
         ]) &&
         data.confirmationCode is string && data.confirmationCode.size() >= 4 && data.confirmationCode.size() <= 32 && data.confirmationCode.matches('^[A-Z0-9\\-]+$') &&
+        isValidOptionalString(data, 'firstName', 60) &&
+        isValidOptionalString(data, 'lastName', 60) &&
         isValidOptionalString(data, 'fullName', 120) &&
         isValidOptionalEmail(data, 'email') &&
         isValidOptionalString(data, 'phone', 40) &&
@@ -112,8 +114,9 @@ service cloud.firestore {
           'updatedAt'
         ]) &&
         data.keys().hasOnly([
-          'voiceAssistantVisible', 'frequencyVisible', 'areaVisible', 'fullNameVisible',
-          'fullNameRequired',
+          'voiceAssistantVisible', 'frequencyVisible', 'areaVisible',
+          'firstNameVisible', 'firstNameRequired', 'lastNameVisible', 'lastNameRequired',
+          'fullNameVisible', 'fullNameRequired',
           'phoneVisible', 'phoneRequired',
           'emailVisible', 'emailRequired',
           'streetAddressVisible', 'streetAddressRequired',
@@ -129,6 +132,10 @@ service cloud.firestore {
         (!('voiceAssistantVisible' in data) || data.voiceAssistantVisible is bool) &&
         (!('frequencyVisible' in data) || data.frequencyVisible is bool) &&
         (!('areaVisible' in data) || data.areaVisible is bool) &&
+        (!('firstNameVisible' in data) || data.firstNameVisible is bool) &&
+        (!('firstNameRequired' in data) || data.firstNameRequired is bool) &&
+        (!('lastNameVisible' in data) || data.lastNameVisible is bool) &&
+        (!('lastNameRequired' in data) || data.lastNameRequired is bool) &&
         (!('fullNameVisible' in data) || data.fullNameVisible is bool) &&
         data.fullNameRequired is bool &&
         data.phoneVisible is bool &&
@@ -278,8 +285,9 @@ service cloud.firestore {
         isAdmin() &&
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly([
-          'voiceAssistantVisible', 'frequencyVisible', 'areaVisible', 'fullNameVisible',
-          'fullNameRequired',
+          'voiceAssistantVisible', 'frequencyVisible', 'areaVisible',
+          'firstNameVisible', 'firstNameRequired', 'lastNameVisible', 'lastNameRequired',
+          'fullNameVisible', 'fullNameRequired',
           'phoneVisible', 'phoneRequired',
           'emailVisible', 'emailRequired',
           'streetAddressVisible', 'streetAddressRequired',
