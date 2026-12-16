@@ -36,8 +36,6 @@ import {
   answerOptionKey,
 } from '../data/bookingOptions';
 import {
-  QUICK_SERVICE_BOXES,
-  findQuickBoxByServiceName,
   resolveInitialBookingService,
   validateServiceSelection,
 } from '../data/bookingServices';
@@ -1026,105 +1024,23 @@ export function BookingPage({
 
       {/* Main Vibrant Form & Sticky Summary */}
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-8 sm:pt-10">
-        {/* Part A: Top Service-Choice Boxes directly underneath Voice & Smart Autofill */}
-        <div
-          ref={serviceBoxesRef}
-          className={`mb-8 rounded-3xl border-2 p-5 sm:p-7 transition-all duration-200 ${
-            servicePickError
-              ? 'border-rose-500 bg-rose-50/80 dark:bg-rose-950/35 shadow-[0_0_28px_-4px_rgba(244,63,94,0.45)] ring-2 ring-rose-400/50'
-              : 'border-fuchsia-200/90 dark:border-fuchsia-800/70 bg-white dark:bg-[#150B2E] shadow-md tidyups-glow-card'
-          }`}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1E0A3C] dark:text-white">
-              What kind of clean do you need?
-            </h2>
-            {findQuickBoxByServiceName(service) ? (
-              <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#9333EA] dark:text-[#F472B6]">
-                <CheckCircle2 className="h-4 w-4 text-[#EC4899]" />
-                Selected: {findQuickBoxByServiceName(service)?.label}
-              </span>
-            ) : service ? (
-              <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#9333EA] dark:text-[#F472B6]">
-                <CheckCircle2 className="h-4 w-4 text-[#EC4899]" />
-                Selected: {service}
-              </span>
-            ) : (
-              <span className="text-xs sm:text-sm font-bold text-[#EC4899] dark:text-[#F472B6]">
-                Tap one option to get started
-              </span>
-            )}
-          </div>
-
-          <div
-            role="radiogroup"
-            aria-label="What kind of clean do you need?"
-            className="grid grid-cols-1 sm:grid-cols-3 gap-4"
-          >
-            {QUICK_SERVICE_BOXES.map((box) => {
-              const isSelected = findQuickBoxByServiceName(service)?.id === box.id;
-              return (
-                <button
-                  key={box.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={isSelected}
-                  onClick={() => handleSelectService(box.serviceName)}
-                  className={`group relative flex min-h-[104px] flex-col justify-between rounded-2xl border-2 px-6 py-5 text-left transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#EC4899] ${
-                    isSelected
-                      ? 'border-[#EC4899] bg-gradient-to-br from-[#EC4899] via-[#C026D3] to-[#7C3AED] text-white shadow-[0_12px_30px_-8px_rgba(236,72,153,0.65)] ring-2 ring-[#F472B6]/60 scale-[1.01]'
-                      : servicePickError
-                        ? 'border-rose-400 dark:border-rose-500 bg-white dark:bg-[#1D0F3D] text-[#1E0A3C] dark:text-white hover:border-[#EC4899] hover:bg-fuchsia-50/70 dark:hover:bg-[#271352]'
-                        : 'border-fuchsia-200 dark:border-fuchsia-800/80 bg-fuchsia-50/50 dark:bg-[#1B0E38] text-[#1E0A3C] dark:text-white hover:border-[#EC4899] hover:bg-fuchsia-50 dark:hover:bg-[#25124B]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="font-display text-xl sm:text-2xl font-extrabold tracking-tight leading-snug">
-                      {box.label}
-                    </span>
-                    <span
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
-                        isSelected
-                          ? 'border-white bg-white text-[#9333EA]'
-                          : 'border-fuchsia-300 dark:border-fuchsia-700 bg-white/80 dark:bg-[#120826]'
-                      }`}
-                    >
-                      {isSelected && <Check className="h-4 w-4 stroke-[3]" />}
-                    </span>
-                  </div>
-                  <span
-                    className={`mt-2 block text-xs sm:text-sm font-medium ${
-                      isSelected ? 'text-pink-50' : 'text-slate-600 dark:text-fuchsia-200/80'
-                    }`}
-                  >
-                    {box.tagline}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {servicePickError && (
-            <p
-              role="alert"
-              className="mt-4 rounded-xl border border-rose-300 dark:border-rose-700 bg-white/90 dark:bg-rose-950/60 px-4 py-2.5 text-sm font-bold text-rose-700 dark:text-rose-200"
-            >
-              {servicePickError}
-            </p>
-          )}
-        </div>
-
         <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Left Column: Clean Steps (Extra Care Add-Ons moved last & muted) */}
           <div className="lg:col-span-8 space-y-6">
             {/* Step 1: 3 Color-Coded Cleaning Package Tiers */}
-            <section className="overflow-hidden rounded-3xl border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-[#0B1020] shadow-sm dark:shadow-[0_18px_45px_-20px_rgba(15,23,42,0.95)]">
+            <section
+              ref={serviceBoxesRef}
+              className={`overflow-hidden rounded-3xl border transition-all duration-200 ${
+                servicePickError
+                  ? 'border-rose-500 ring-2 ring-rose-400/50 bg-rose-50/35 dark:bg-[#190B1A] shadow-[0_0_28px_-4px_rgba(244,63,94,0.45)]'
+                  : 'border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-[#0B1020] shadow-sm dark:shadow-[0_18px_45px_-20px_rgba(15,23,42,0.95)]'
+              }`}
+            >
               <div className="p-5 sm:p-7 space-y-5">
                 <div className="space-y-2.5">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                    <h2 className="font-display text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white uppercase">
-                      1. Choose Your Cleaning Package (3 Color-Coded Tiers){' '}
-                      <span className="text-amber-500 dark:text-amber-400">*</span>
+                    <h2 className="font-display text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                      What kind of clean do you need?
                     </h2>
 
                     <div className="flex flex-wrap items-center gap-2">
@@ -1176,7 +1092,11 @@ export function BookingPage({
                 </div>
 
                 {/* 3 Color-Coded Tier Cards */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
+                <div
+                  role="radiogroup"
+                  aria-label="What kind of clean do you need?"
+                  className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch"
+                >
                   {CLEANING_PACKAGE_TIERS.map((tier) => {
                     const active = service === tier.serviceName;
                     const themeClasses =
@@ -1268,6 +1188,15 @@ export function BookingPage({
                     );
                   })}
                 </div>
+
+                {servicePickError && (
+                  <p
+                    role="alert"
+                    className="rounded-xl border border-rose-300 dark:border-rose-700 bg-rose-50 dark:bg-rose-950/60 px-4 py-2.5 text-sm font-bold text-rose-700 dark:text-rose-200"
+                  >
+                    {servicePickError}
+                  </p>
+                )}
 
                 {/* Compact Specialty / Commercial Package Override */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1 border-t border-slate-100 dark:border-slate-800/80">

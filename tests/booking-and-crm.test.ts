@@ -1,5 +1,7 @@
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 
 import {
   QUICK_SERVICE_BOXES,
@@ -10,7 +12,10 @@ import {
 import {
   CRM_PRIMARY_INTAKE_URL,
   CRM_MIRROR_INTAKE_URL,
+  CRM_SITE_TIDYUPS_CA,
+  CRM_SITE_APP_TIDYUPSCLEANING,
   CRM_SITE_SOURCE,
+  resolveCrmSiteFromBrand,
   normalizeCrmServiceLabel,
   buildCrmIntakePayload,
   buildSafeRetryPayload,
@@ -119,6 +124,21 @@ describe('Part A — Service-choice boxes on /booking', () => {
     assert.equal(validCheck.valid, true);
     assert.equal(validCheck.error, null);
   });
+
+  it('keeps only the unified color-coded tier section with exact heading "What kind of clean do you need?"', () => {
+    const bookingPageSource = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/pages/BookingPage.tsx'),
+      'utf-8'
+    );
+    const headingMatches = bookingPageSource.match(/What kind of clean do you need\?/g) ?? [];
+    // Once in the <h2> heading and once in the radiogroup aria-label
+    assert.equal(headingMatches.length, 2);
+    assert.equal(
+      bookingPageSource.includes('Choose Your Cleaning Package (3 Color-Coded Tiers)'),
+      false
+    );
+    assert.equal(bookingPageSource.includes('QUICK_SERVICE_BOXES'), false);
+  });
 });
 
 describe('Part B — CRM Intake payload contract and delivery', () => {
@@ -126,10 +146,24 @@ describe('Part B — CRM Intake payload contract and delivery', () => {
     clearCrmDeliveryLog();
   });
 
-  it('uses exact CRM endpoints and exact site source string', () => {
+  it('uses exact CRM endpoints and resolves site source for tidyups.ca vs app.tidyupscleaning.com', () => {
     assert.equal(CRM_PRIMARY_INTAKE_URL, 'https://leads.tidyups.ca/api/intake');
     assert.equal(CRM_MIRROR_INTAKE_URL, 'https://leads.tidyupscleaning.com/api/intake');
+    assert.equal(CRM_SITE_TIDYUPS_CA, 'Tidyups.ca');
+    assert.equal(CRM_SITE_APP_TIDYUPSCLEANING, 'Website — app.tidyupscleaning.com');
     assert.equal(CRM_SITE_SOURCE, 'Website — app.tidyupscleaning.com');
+
+    assert.equal(resolveCrmSiteFromBrand('tidyups.ca', 'tidyups.ca'), 'Tidyups.ca');
+    assert.equal(resolveCrmSiteFromBrand('tidyupscleaning', 'app.tidyups.ca'), 'Tidyups.ca');
+    assert.equal(
+      resolveCrmSiteFromBrand('tidyups.ca', 'app.tidyupscleaning.com'),
+      'Website — app.tidyupscleaning.com'
+    );
+    assert.equal(
+      resolveCrmSiteFromBrand('tidyupscleaning', 'localhost:3000'),
+      'Website — app.tidyupscleaning.com'
+    );
+    assert.equal(resolveCrmSiteFromBrand('tidyups.ca', 'localhost:3000'), 'Tidyups.ca');
   });
 
   it('normalizes internal service names to clean human labels', () => {
@@ -142,7 +176,15 @@ describe('Part B — CRM Intake payload contract and delivery', () => {
   it('builds a contract-compliant payload with all required and optional fields', () => {
     const payload = buildCrmIntakePayload(sampleBookingInput);
 
-    assert.equal(payload.site, 'Website — app.tidyupscleaning.com');
+    assert.equal(payload.site, 'Tidyups.ca');
+    assert.equal(
+      buildCrmIntakePayload({
+        ...sampleBookingInput,
+        detectedHost: 'app.tidyupscleaning.com',
+        brandEdition: 'tidyupscleaning',
+      }).site,
+      'Website — app.tidyupscleaning.com'
+    );
     assert.equal(payload.externalId, 'TDU-482910');
     assert.equal(payload.submitted_at, '2026-12-16T18:30:00.000Z');
     assert.equal(payload.first_name, 'Sarah');
@@ -217,11 +259,14 @@ describe('Part B — CRM Intake payload contract and delivery', () => {
       return new Response(JSON.stringify({ ok: true, id: 'lead_123' }), { status: 201 });
     };
 
-    const record = await sendBookingToCrmIntake(sampleBookingInput, {
-      secret: 'test-secret-token',
-      fetchImpl: mockFetch,
-      logger: silentLogger,
-    });
+    const record = await sendBookingToCrmIntake(
+      { ...sampleBookingInput, detectedHost: 'app.tidyupscleaning.com' },
+      {
+        secret: 'test-secret-token',
+        fetchImpl: mockFetch,
+        logger: silentLogger,
+      }
+    );
 
     assert.equal(capturedUrl, CRM_PRIMARY_INTAKE_URL);
     assert.equal(capturedHeaders['Content-Type'], 'application/json');

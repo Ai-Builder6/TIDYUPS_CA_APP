@@ -1,8 +1,44 @@
+import {
+  DEFAULT_BRAND_EDITION,
+  normalizeBrandEdition,
+  type BrandEdition,
+} from './brandConfig.ts';
+
 export const CRM_PRIMARY_INTAKE_URL = 'https://leads.tidyups.ca/api/intake';
 export const CRM_MIRROR_INTAKE_URL = 'https://leads.tidyupscleaning.com/api/intake';
-export const CRM_SITE_SOURCE = 'Website — app.tidyupscleaning.com';
+export const CRM_SITE_TIDYUPS_CA = 'Tidyups.ca';
+export const CRM_SITE_APP_TIDYUPSCLEANING = 'Website — app.tidyupscleaning.com';
+export const CRM_SITE_SOURCE = CRM_SITE_APP_TIDYUPSCLEANING;
+
+export function resolveCrmSiteFromBrand(
+  brandEdition?: BrandEdition | string | null,
+  detectedHost?: string | null
+): string {
+  const host = (detectedHost || '').split(',')[0].trim().toLowerCase().replace(/:\d+$/, '');
+  if (host === 'tidyups.ca' || host === 'www.tidyups.ca' || host.endsWith('.tidyups.ca')) {
+    return CRM_SITE_TIDYUPS_CA;
+  }
+  if (
+    host === 'app.tidyupscleaning.com' ||
+    host === 'tidyupscleaning.com' ||
+    host === 'www.tidyupscleaning.com' ||
+    host === '833tidyups.com' ||
+    host === 'www.833tidyups.com' ||
+    host.endsWith('.tidyupscleaning.com')
+  ) {
+    return CRM_SITE_APP_TIDYUPSCLEANING;
+  }
+
+  const normalized = normalizeBrandEdition(brandEdition) ?? DEFAULT_BRAND_EDITION;
+  return normalized === 'tidyupscleaning'
+    ? CRM_SITE_APP_TIDYUPSCLEANING
+    : CRM_SITE_TIDYUPS_CA;
+}
 
 export interface BookingCrmInput {
+  site?: string;
+  brandEdition?: BrandEdition;
+  detectedHost?: string;
   confirmationCode: string;
   quoteNumber?: string;
   receivedAt: string;
@@ -178,7 +214,9 @@ export function buildCrmIntakePayload(input: BookingCrmInput): CrmIntakePayload 
     .join(' ');
 
   const payload: CrmIntakePayload = {
-    site: CRM_SITE_SOURCE,
+    site:
+      (input.site && input.site.trim()) ||
+      resolveCrmSiteFromBrand(input.brandEdition, input.detectedHost),
     externalId,
     submitted_at: input.receivedAt || new Date().toISOString(),
     first_name: first,

@@ -22,7 +22,10 @@ import {
   normalizeBrandEdition,
   resolveBrandFromHost,
 } from './src/lib/brandConfig.ts';
-import { sendBookingToCrmIntake } from './src/lib/crmIntake.ts';
+import {
+  resolveCrmSiteFromBrand,
+  sendBookingToCrmIntake,
+} from './src/lib/crmIntake.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -149,6 +152,18 @@ function escapeHtmlAttr(value: string): string {
     .replace(/>/g, '&gt;');
 }
 
+function isKnownTidyupsHost(host: string): boolean {
+  const clean = (host || '').split(',')[0].trim().toLowerCase().replace(/:\d+$/, '');
+  return (
+    clean === 'tidyups.ca' ||
+    clean.endsWith('.tidyups.ca') ||
+    clean === 'tidyupscleaning.com' ||
+    clean.endsWith('.tidyupscleaning.com') ||
+    clean === '833tidyups.com' ||
+    clean === 'www.833tidyups.com'
+  );
+}
+
 function getRequestBrandContext(req: express.Request): BrandContext {
   const forwardedHost =
     typeof req.headers['x-forwarded-host'] === 'string'
@@ -158,6 +173,23 @@ function getRequestBrandContext(req: express.Request): BrandContext {
         : undefined;
   const rawHost = forwardedHost || req.headers.host || '';
   const envEdition = process.env.BRAND_EDITION || process.env.VITE_BRAND_EDITION;
+  if (isKnownTidyupsHost(rawHost)) {
+    return resolveBrandFromHost(rawHost, envEdition);
+  }
+
+  for (const headerVal of [req.headers.origin, req.headers.referer]) {
+    if (typeof headerVal === 'string' && headerVal.trim()) {
+      try {
+        const parsedHost = new URL(headerVal).host;
+        if (isKnownTidyupsHost(parsedHost)) {
+          return resolveBrandFromHost(parsedHost, envEdition);
+        }
+      } catch {
+        // ignore malformed header URLs
+      }
+    }
+  }
+
   return resolveBrandFromHost(rawHost, envEdition);
 }
 
@@ -1170,6 +1202,9 @@ Also return:
     const cleanUtmCampaign =
       typeof utmCampaign === 'string' && utmCampaign.trim() ? utmCampaign.trim() : undefined;
 
+    const requestBrand = getRequestBrandContext(req);
+    const crmSite = resolveCrmSiteFromBrand(requestBrand.edition, requestBrand.detectedHost);
+
     // Additional server-side delivery to Tidyups Leads Manager CRM (never blocks booking completion)
     let crmDeliveryStatus: { status: string; delivered: boolean; retried: boolean } = {
       status: 'failed',
@@ -1178,6 +1213,9 @@ Also return:
     };
     try {
       const crmRecord = await sendBookingToCrmIntake({
+        site: crmSite,
+        brandEdition: requestBrand.edition,
+        detectedHost: requestBrand.detectedHost,
         confirmationCode,
         quoteNumber: cleanQuoteNumber,
         receivedAt,
