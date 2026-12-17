@@ -734,7 +734,7 @@ export function BookingPage({
 
   if (confirmation) {
     return (
-      <div className="mx-auto max-w-2xl px-4 sm:px-6 py-14">
+      <div className="mx-auto max-w-2xl px-4 sm:px-6 py-14 booking-safe-confirmation">
         <div className="overflow-hidden rounded-3xl border-2 border-fuchsia-300 dark:border-fuchsia-700 bg-white dark:bg-[#150B2E] shadow-2xl tidyups-glow-card">
           <div className="bg-gradient-to-r from-[#EC4899] via-[#A855F7] to-[#06B6D4] p-7 text-center text-white">
             <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-sm">
@@ -800,14 +800,14 @@ export function BookingPage({
               <button
                 type="button"
                 onClick={() => setConfirmation(null)}
-                className="rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800 px-5 py-2.5 text-sm font-bold text-[#1E0A3C] dark:text-white hover:border-[#EC4899] cursor-pointer"
+                className="min-h-[44px] rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800 px-5 py-2.5 text-sm font-bold text-[#1E0A3C] dark:text-white hover:border-[#EC4899] cursor-pointer"
               >
                 Book Another Clean
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('/')}
-                className="rounded-xl tidyups-btn-primary px-6 py-2.5 text-sm font-bold cursor-pointer"
+                className="min-h-[44px] rounded-xl tidyups-btn-primary px-6 py-2.5 text-sm font-bold cursor-pointer"
               >
                 Return Home
               </button>
@@ -850,7 +850,7 @@ export function BookingPage({
     stepNumProperty + (formSettings.propertyDetailsVisible ? 1 : 0);
 
   return (
-    <div className="pb-16">
+    <div className="pb-16 booking-safe-area">
       {/* Switch-Style Bright / Dark Vibrant Hero Header */}
       <section className="relative overflow-hidden bg-gradient-to-br from-[#7C3AED] via-[#C026D3] to-[#EC4899] dark:from-[#1B0840] dark:via-[#581C87] dark:to-[#9D174D] text-white">
         <div className="pointer-events-none absolute -top-24 right-0 h-80 w-80 rounded-full bg-[#22D3EE]/25 blur-3xl" />
@@ -889,7 +889,7 @@ export function BookingPage({
                     setSettingsError(null);
                     setDrawerOpen(true);
                   }}
-                  className="inline-flex items-center gap-2 rounded-full bg-white text-[#7C3AED] hover:bg-fuchsia-50 px-4 py-2 text-xs font-extrabold shadow-lg transition-all cursor-pointer"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-white text-[#7C3AED] hover:bg-fuchsia-50 px-4 py-2 text-xs font-extrabold shadow-lg transition-all cursor-pointer"
                 >
                   <SlidersHorizontal className="h-3.5 w-3.5 text-[#EC4899]" />
                   Customize Questions
@@ -899,7 +899,7 @@ export function BookingPage({
               <button
                 type="button"
                 onClick={onToggleTheme}
-                className="inline-flex items-center gap-2.5 rounded-full bg-white/18 hover:bg-white/25 backdrop-blur-md border-2 border-white/35 p-1.5 pr-4 text-xs font-bold text-white shadow-lg transition-all cursor-pointer"
+                className="inline-flex min-h-[44px] items-center gap-2.5 rounded-full bg-white/18 hover:bg-white/25 backdrop-blur-md border-2 border-white/35 p-1.5 pr-4 text-xs font-bold text-white shadow-lg transition-all cursor-pointer"
                 aria-label="Toggle Bright and Dark Theme"
               >
                 <span
@@ -936,7 +936,7 @@ export function BookingPage({
                 <button
                   type="button"
                   onClick={toggleVoiceMic}
-                  className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold shadow-lg transition-all cursor-pointer ${
+                  className={`inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold shadow-lg transition-all cursor-pointer ${
                     isListening
                       ? 'bg-rose-500 text-white voice-pulse'
                       : 'bg-white text-[#9333EA] hover:bg-pink-50'
@@ -966,7 +966,7 @@ export function BookingPage({
                       }
                     }}
                     placeholder='e.g. "3 bed 2 bath deep clean in Beaumont next Tuesday morning with inside oven"'
-                    className="w-full rounded-xl border border-white/40 bg-white/95 dark:bg-[#170C30] px-4 py-3 text-sm text-[#1E0A3C] dark:text-white placeholder:text-slate-500 dark:placeholder:text-fuchsia-300/60 focus:border-cyan-300 focus:outline-none"
+                    className="w-full rounded-xl border border-white/40 bg-white/95 dark:bg-[#170C30] px-4 py-3 text-base text-[#1E0A3C] dark:text-white placeholder:text-slate-500 dark:placeholder:text-fuchsia-300/60 focus:border-cyan-300 focus:outline-none"
                   />
                   <button
                     type="button"
@@ -978,7 +978,7 @@ export function BookingPage({
                         void applyParsedBooking(voiceInput);
                       }
                     }}
-                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#06B6D4] hover:bg-[#0891B2] disabled:opacity-50 px-5 py-3 text-sm font-bold text-white shadow-md transition-colors cursor-pointer"
+                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#06B6D4] hover:bg-[#0891B2] disabled:opacity-50 px-5 py-3 text-sm font-bold text-white shadow-md transition-colors cursor-pointer"
                   >
                     {isParsing ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -1001,7 +1001,7 @@ export function BookingPage({
                       setVoiceInput(sample);
                       void applyParsedBooking(sample);
                     }}
-                    className="rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 px-3 py-1.5 text-[11px] font-medium text-white text-left transition-colors cursor-pointer"
+                    className="inline-flex min-h-[44px] items-center rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 px-3 py-2 text-[11px] font-medium text-white text-left transition-colors cursor-pointer"
                   >
                     “{sample}”
                   </button>
@@ -1064,7 +1064,7 @@ export function BookingPage({
                             key={tier.id}
                             type="button"
                             onClick={() => handleSelectService(tier.serviceName)}
-                            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${legendStyles}`}
+                            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${legendStyles}`}
                           >
                             <span
                               className={`h-2 w-2 rounded-full ${
@@ -1149,7 +1149,7 @@ export function BookingPage({
                         role="radio"
                         aria-checked={active}
                         onClick={() => handleSelectService(tier.serviceName)}
-                        className={`group relative flex flex-col overflow-hidden rounded-2xl border-2 text-left transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#EC4899] ${themeClasses.card}`}
+                        className={`group relative flex min-h-[44px] flex-col overflow-hidden rounded-2xl border-2 text-left transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#EC4899] ${themeClasses.card}`}
                       >
                         <div className={`h-1.5 w-full ${themeClasses.topBar}`} />
                         <div className="flex flex-1 flex-col p-4 sm:p-5 space-y-3.5">
@@ -1210,7 +1210,7 @@ export function BookingPage({
                     id="booking-service"
                     value={service}
                     onChange={(e) => handleSelectService(e.target.value)}
-                    className="sm:w-80 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0F172A] px-3.5 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:border-[#EC4899] focus:outline-none"
+                    className="sm:w-80 min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0F172A] px-3.5 py-2.5 text-base font-semibold text-slate-800 dark:text-slate-100 focus:border-[#EC4899] focus:outline-none"
                   >
                     <option value="">-- Select a cleaning package --</option>
                     {SERVICES.map((s) => (
@@ -1234,7 +1234,7 @@ export function BookingPage({
                             key={freq.id}
                             type="button"
                             onClick={() => setFrequency(freq.id)}
-                            className={`rounded-2xl border-2 px-3.5 py-3 text-left transition-all cursor-pointer ${
+                            className={`min-h-[44px] rounded-2xl border-2 px-3.5 py-3 text-left transition-all cursor-pointer ${
                               active
                                 ? 'border-[#EC4899] bg-gradient-to-br from-[#EC4899] to-[#9333EA] text-white shadow-md'
                                 : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0F172A] text-slate-800 dark:text-slate-100 hover:border-purple-400'
@@ -1312,7 +1312,7 @@ export function BookingPage({
                         onChange={(e) => setFirstName(e.target.value)}
                         placeholder="e.g. Sarah"
                         maxLength={60}
-                        className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none transition-colors ${
+                        className={`w-full rounded-xl border px-3.5 py-2.5 text-base text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none transition-colors ${
                           firstNameFilled
                             ? 'border-emerald-400/80 bg-white dark:bg-[#071917] focus:border-emerald-400'
                             : 'border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#070B16] focus:border-emerald-400'
@@ -1363,7 +1363,7 @@ export function BookingPage({
                         onChange={(e) => setLastName(e.target.value)}
                         placeholder="e.g. Jenkins"
                         maxLength={60}
-                        className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none transition-colors ${
+                        className={`w-full rounded-xl border px-3.5 py-2.5 text-base text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none transition-colors ${
                           lastNameFilled
                             ? 'border-emerald-400/80 bg-white dark:bg-[#071917] focus:border-emerald-400'
                             : 'border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#070B16] focus:border-emerald-400'
@@ -1413,7 +1413,7 @@ export function BookingPage({
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         placeholder="e.g. (780) 555-0199"
-                        className={`w-full rounded-xl border px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none transition-colors ${
+                        className={`w-full rounded-xl border px-3.5 py-2.5 text-base text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none transition-colors ${
                           phoneFilled
                             ? 'border-emerald-400/80 bg-white dark:bg-[#071917] focus:border-emerald-400'
                             : 'border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#070B16] focus:border-emerald-400'
@@ -1469,7 +1469,7 @@ export function BookingPage({
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="sarah@example.com"
-                          className={`w-full rounded-xl border pl-10 pr-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none transition-colors ${
+                          className={`w-full rounded-xl border pl-10 pr-3.5 py-2.5 text-base text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none transition-colors ${
                             emailFilled
                               ? 'border-emerald-400/80 bg-white dark:bg-[#071917] focus:border-emerald-400'
                               : 'border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#070B16] focus:border-emerald-400'
@@ -1513,7 +1513,7 @@ export function BookingPage({
                             key={pt}
                             type="button"
                             onClick={() => setPropertyType(pt)}
-                            className={`flex items-center gap-2 rounded-xl border-2 px-3 py-2.5 text-xs font-bold transition-all cursor-pointer ${
+                            className={`flex min-h-[44px] items-center gap-2 rounded-xl border-2 px-3 py-2.5 text-xs font-bold transition-all cursor-pointer ${
                               active
                                 ? 'border-[#EC4899] bg-pink-50 dark:bg-pink-950/60 text-[#BE185D] dark:text-[#F9A8D4]'
                                 : 'border-fuchsia-100 dark:border-fuchsia-900/70 bg-white dark:bg-[#1B0E38] text-slate-700 dark:text-fuchsia-100 hover:border-pink-300'
@@ -1537,7 +1537,7 @@ export function BookingPage({
                         <button
                           type="button"
                           onClick={() => setBedrooms((b) => Math.max(0, b - 1))}
-                          className="flex h-9 w-9 items-center justify-center rounded-xl bg-white dark:bg-[#2A1654] border border-fuchsia-200 dark:border-fuchsia-700 text-[#9333EA] dark:text-[#F472B6] hover:bg-fuchsia-100 cursor-pointer"
+                          className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-white dark:bg-[#2A1654] border border-fuchsia-200 dark:border-fuchsia-700 text-[#9333EA] dark:text-[#F472B6] hover:bg-fuchsia-100 cursor-pointer"
                           aria-label="Decrease bedrooms"
                         >
                           <Minus className="h-4 w-4" />
@@ -1548,7 +1548,7 @@ export function BookingPage({
                         <button
                           type="button"
                           onClick={() => setBedrooms((b) => Math.min(12, b + 1))}
-                          className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#EC4899] to-[#9333EA] text-white shadow-sm cursor-pointer"
+                          className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-gradient-to-br from-[#EC4899] to-[#9333EA] text-white shadow-sm cursor-pointer"
                           aria-label="Increase bedrooms"
                         >
                           <Plus className="h-4 w-4" />
@@ -1565,7 +1565,7 @@ export function BookingPage({
                         <button
                           type="button"
                           onClick={() => setBathrooms((b) => Math.max(0.5, b - 0.5))}
-                          className="flex h-9 w-9 items-center justify-center rounded-xl bg-white dark:bg-[#2A1654] border border-fuchsia-200 dark:border-fuchsia-700 text-[#9333EA] dark:text-[#F472B6] hover:bg-fuchsia-100 cursor-pointer"
+                          className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-white dark:bg-[#2A1654] border border-fuchsia-200 dark:border-fuchsia-700 text-[#9333EA] dark:text-[#F472B6] hover:bg-fuchsia-100 cursor-pointer"
                           aria-label="Decrease bathrooms"
                         >
                           <Minus className="h-4 w-4" />
@@ -1576,7 +1576,7 @@ export function BookingPage({
                         <button
                           type="button"
                           onClick={() => setBathrooms((b) => Math.min(10, b + 0.5))}
-                          className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#EC4899] to-[#9333EA] text-white shadow-sm cursor-pointer"
+                          className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-gradient-to-br from-[#EC4899] to-[#9333EA] text-white shadow-sm cursor-pointer"
                           aria-label="Increase bathrooms"
                         >
                           <Plus className="h-4 w-4" />
@@ -1596,7 +1596,7 @@ export function BookingPage({
                         id="booking-sqft"
                         value={sqftBand}
                         onChange={(e) => setSqftBand(e.target.value)}
-                        className="w-full rounded-xl border border-fuchsia-200 dark:border-fuchsia-700 bg-white dark:bg-[#150B2E] px-3 py-2 text-sm font-semibold text-[#1E0A3C] dark:text-white"
+                        className="w-full min-h-[44px] rounded-xl border border-fuchsia-200 dark:border-fuchsia-700 bg-white dark:bg-[#150B2E] px-3 py-2 text-base font-semibold text-[#1E0A3C] dark:text-white"
                       >
                         {SQFT_BANDS.map((band) => (
                           <option key={band.id} value={band.id}>
@@ -1683,7 +1683,7 @@ export function BookingPage({
                                 required={formSettings.arrivalWindowRequired}
                                 value={arrivalWindow}
                                 onChange={(e) => setArrivalWindow(e.target.value)}
-                                className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
+                                className="w-full min-h-[44px] rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-base text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
                               >
                                 {activeArrivalWindows.map((win) => (
                                   <option key={win} value={win}>
@@ -1712,7 +1712,7 @@ export function BookingPage({
                                 required={formSettings.entryMethodRequired}
                                 value={entryMethod}
                                 onChange={(e) => setEntryMethod(e.target.value)}
-                                className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
+                                className="w-full min-h-[44px] rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-base text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
                               >
                                 {activeEntryMethods.map((m) => (
                                   <option key={m} value={m}>
@@ -1787,7 +1787,7 @@ export function BookingPage({
                             id="booking-area"
                             value={area}
                             onChange={(e) => setArea(e.target.value)}
-                            className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm font-semibold text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
+                            className="w-full min-h-[44px] rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-base font-semibold text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
                           >
                             {LOCATIONS.map((loc) => (
                               <option key={loc.slug} value={loc.city}>
@@ -1820,7 +1820,7 @@ export function BookingPage({
                             placeholder="T6W 4L3"
                             autoComplete="postal-code"
                             maxLength={10}
-                            className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-sm font-mono font-semibold text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
+                            className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#1B0E38] px-3.5 py-2.5 text-base font-mono font-semibold text-[#1E0A3C] dark:text-white focus:border-[#EC4899] focus:outline-none"
                           />
                         </div>
                       )}
@@ -1852,7 +1852,7 @@ export function BookingPage({
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
                         placeholder="Any pets, parking tips, or priority focus areas..."
-                        className="w-full rounded-xl border border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#150B2E] px-3.5 py-2.5 text-sm text-[#1E0A3C] dark:text-white focus:border-emerald-400 focus:outline-none"
+                        className="w-full rounded-xl border border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#150B2E] px-3.5 py-2.5 text-base text-[#1E0A3C] dark:text-white focus:border-emerald-400 focus:outline-none"
                       />
                     </div>
                   )}
@@ -1875,7 +1875,7 @@ export function BookingPage({
                 <button
                   type="button"
                   onClick={() => setAddOnsExpanded((v) => !v)}
-                  className="flex w-full items-center justify-between gap-3 text-left cursor-pointer"
+                  className="flex min-h-[44px] w-full items-center justify-between gap-3 text-left cursor-pointer"
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="text-xs font-semibold text-slate-600 dark:text-fuchsia-200/75">
@@ -1906,7 +1906,7 @@ export function BookingPage({
                           key={addon.id}
                           type="button"
                           onClick={() => toggleAddOn(addon.id)}
-                          className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs transition-colors cursor-pointer ${
+                          className={`flex min-h-[44px] items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs transition-colors cursor-pointer ${
                             active
                               ? 'border-purple-300 dark:border-purple-700 bg-purple-50/80 dark:bg-purple-950/40 text-slate-800 dark:text-fuchsia-100 font-semibold'
                               : 'border-slate-200/80 dark:border-fuchsia-950/60 bg-white/75 dark:bg-[#150B2E]/70 text-slate-600 dark:text-fuchsia-200/70 hover:border-slate-300'
@@ -2051,7 +2051,7 @@ export function BookingPage({
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-2xl tidyups-btn-primary disabled:opacity-60 px-5 py-4 text-sm font-bold cursor-pointer"
+                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-2xl tidyups-btn-primary disabled:opacity-60 px-5 py-4 text-sm font-bold cursor-pointer"
                 >
                   {isSubmitting ? (
                     <>
@@ -2098,7 +2098,7 @@ export function BookingPage({
           aria-modal="true"
           aria-label="Customize Booking Questions & Answers"
         >
-          <div className="h-full w-full max-w-2xl overflow-y-auto bg-white dark:bg-[#140D26] p-6 sm:p-8 shadow-2xl border-l border-fuchsia-200 dark:border-fuchsia-800 space-y-4">
+          <div className="h-full w-full max-w-2xl overflow-y-auto bg-white dark:bg-[#140D26] p-6 sm:p-8 booking-safe-drawer shadow-2xl border-l border-fuchsia-200 dark:border-fuchsia-800 space-y-4">
             <div className="flex items-center justify-between border-b border-fuchsia-100 dark:border-fuchsia-900/60 pb-3">
               <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#9333EA] dark:text-[#F472B6]">
                 Owner Live Editor · {authUser?.email}
@@ -2106,7 +2106,7 @@ export function BookingPage({
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
-                className="inline-flex items-center gap-1 rounded-xl border border-fuchsia-200 dark:border-fuchsia-800 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-white hover:border-[#EC4899] cursor-pointer"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-fuchsia-200 dark:border-fuchsia-800 px-3 py-2 text-xs font-bold text-slate-700 dark:text-white hover:border-[#EC4899] cursor-pointer"
               >
                 <X className="h-4 w-4" />
                 Close

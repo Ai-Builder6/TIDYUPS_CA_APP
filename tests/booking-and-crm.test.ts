@@ -373,3 +373,75 @@ describe('Part B — CRM Intake payload contract and delivery', () => {
     assert.equal(fixed.postal_code, 'T5J 1Z3');
   });
 });
+
+describe('Apple Home-Screen & /booking standalone ergonomics', () => {
+  it('configures Apple Home-Screen tags and viewport-fit=cover in index.html without disturbing the existing manifest', () => {
+    const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf-8');
+    assert.match(html, /name="viewport"[^>]*viewport-fit=cover/i);
+    assert.match(html, /<meta\s+name="apple-mobile-web-app-capable"\s+content="yes"\s*\/?>/i);
+    assert.match(
+      html,
+      /<meta\s+name="apple-mobile-web-app-status-bar-style"\s+content="default"\s*\/?>/i
+    );
+    assert.match(
+      html,
+      /<meta\s+name="apple-mobile-web-app-title"\s+content="Book a Clean"\s*\/?>/i
+    );
+    assert.match(
+      html,
+      /<link\s+rel="apple-touch-icon"\s+sizes="180x180"\s+href="\/apple-touch-icon\.png"\s*\/?>/i
+    );
+
+    const viteConfig = fs.readFileSync(path.resolve(process.cwd(), 'vite.config.ts'), 'utf-8');
+    assert.match(viteConfig, /display:\s*'standalone'/);
+    assert.match(viteConfig, /theme_color:\s*'#6D28D9'/);
+    assert.match(viteConfig, /short_name:\s*'Book Now'/);
+    assert.match(viteConfig, /url:\s*'\/booking'/);
+  });
+
+  it('provides an opaque 180x180 RGB PNG at public/apple-touch-icon.png', () => {
+    const iconBuf = fs.readFileSync(
+      path.resolve(process.cwd(), 'public/apple-touch-icon.png')
+    );
+    // PNG signature check
+    assert.deepEqual(
+      [...iconBuf.subarray(0, 8)],
+      [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+    );
+    const width = iconBuf.readUInt32BE(16);
+    const height = iconBuf.readUInt32BE(20);
+    const colorType = iconBuf[25]; // 2 = TrueColor RGB without alpha channel
+    assert.equal(width, 180);
+    assert.equal(height, 180);
+    assert.equal(colorType, 2);
+  });
+
+  it('enforces env(safe-area-inset-*), 16px+ inputs, and 44px+ buttons on /booking', () => {
+    const css = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf-8');
+    assert.ok(css.includes('env(safe-area-inset-top'));
+    assert.ok(css.includes('env(safe-area-inset-right'));
+    assert.ok(css.includes('env(safe-area-inset-bottom'));
+    assert.ok(css.includes('env(safe-area-inset-left'));
+    assert.match(css, /\.booking-safe-area input[\s\S]*font-size:\s*max\(16px,\s*1rem\)/);
+    assert.match(css, /\.booking-safe-area button[\s\S]*min-height:\s*44px/);
+
+    const bookingSource = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/pages/BookingPage.tsx'),
+      'utf-8'
+    );
+    assert.ok(bookingSource.includes('booking-safe-area'));
+    assert.ok(bookingSource.includes('booking-safe-confirmation'));
+    const calendarSource = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/BookingCalendarPicker.tsx'),
+      'utf-8'
+    );
+    assert.ok(calendarSource.includes('min-h-[44px]'));
+    const addressSource = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/components/AddressAutocompleteInput.tsx'),
+      'utf-8'
+    );
+    assert.ok(addressSource.includes('text-base'));
+    assert.ok(addressSource.includes('min-h-[44px]'));
+  });
+});
+

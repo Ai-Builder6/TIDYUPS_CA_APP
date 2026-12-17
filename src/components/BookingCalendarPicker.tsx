@@ -114,7 +114,7 @@ export function BookingCalendarPicker({
           <button
             type="button"
             onClick={() => onChange('')}
-            className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
+            className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl px-3 py-2 text-xs font-bold transition-all cursor-pointer ${
               isAsap
                 ? 'bg-gradient-to-r from-[#EC4899] to-[#9333EA] text-white shadow-sm'
                 : 'border border-fuchsia-200 dark:border-fuchsia-700 bg-white dark:bg-[#150B2E] text-[#9333EA] dark:text-[#F472B6] hover:border-[#EC4899]'
@@ -143,7 +143,7 @@ export function BookingCalendarPicker({
             disabled={!canGoPrev}
             onClick={() => setViewMonth(new Date(year, month - 1, 1))}
             aria-label="Previous month"
-            className="flex h-7 w-7 items-center justify-center rounded-lg border border-fuchsia-100 dark:border-fuchsia-800 text-[#9333EA] dark:text-[#F472B6] disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed hover:bg-fuchsia-50 dark:hover:bg-fuchsia-950"
+            className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-fuchsia-100 dark:border-fuchsia-800 text-[#9333EA] dark:text-[#F472B6] disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed hover:bg-fuchsia-50 dark:hover:bg-fuchsia-950"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -154,7 +154,7 @@ export function BookingCalendarPicker({
             type="button"
             onClick={() => setViewMonth(new Date(year, month + 1, 1))}
             aria-label="Next month"
-            className="flex h-7 w-7 items-center justify-center rounded-lg border border-fuchsia-100 dark:border-fuchsia-800 text-[#9333EA] dark:text-[#F472B6] cursor-pointer hover:bg-fuchsia-50 dark:hover:bg-fuchsia-950"
+            className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-fuchsia-100 dark:border-fuchsia-800 text-[#9333EA] dark:text-[#F472B6] cursor-pointer hover:bg-fuchsia-50 dark:hover:bg-fuchsia-950"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -174,7 +174,7 @@ export function BookingCalendarPicker({
         <div className="grid grid-cols-7 gap-1">
           {days.map((cell, idx) => {
             if (!cell) {
-              return <span key={`empty-${idx}`} className="h-8" aria-hidden="true" />;
+              return <span key={`empty-${idx}`} className="h-11" aria-hidden="true" />;
             }
             const isSelected = value === cell.iso;
             const isToday = cell.iso === todayIso;
@@ -186,7 +186,7 @@ export function BookingCalendarPicker({
                 onClick={() => onChange(isSelected && !required ? '' : cell.iso)}
                 aria-label={`${cell.iso}${isToday ? ' (Today)' : ''}`}
                 aria-pressed={isSelected}
-                className={`h-8 rounded-lg text-xs font-semibold transition-all flex items-center justify-center ${
+                className={`h-11 min-h-[44px] rounded-lg text-xs font-semibold transition-all flex items-center justify-center ${
                   cell.isPast
                     ? 'text-slate-300 dark:text-fuchsia-950 cursor-not-allowed'
                     : isSelected

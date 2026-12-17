@@ -222,7 +222,7 @@ function PlacesAutocompleteInner({
           autoComplete="street-address"
           aria-autocomplete="list"
           aria-expanded={isOpen}
-          className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#170C30] pl-10 pr-10 py-3 text-sm text-[#1E0A3C] dark:text-white placeholder:text-slate-400 focus:border-[#EC4899] focus:outline-none focus:ring-2 focus:ring-[#EC4899]/25 transition-all"
+          className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#170C30] pl-10 pr-12 py-3 text-base text-[#1E0A3C] dark:text-white placeholder:text-slate-400 focus:border-[#EC4899] focus:outline-none focus:ring-2 focus:ring-[#EC4899]/25 transition-all"
         />
         {isLoading ? (
           <Loader2 className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-[#EC4899]" />
@@ -237,7 +237,7 @@ function PlacesAutocompleteInner({
               setSuggestions([]);
               setIsOpen(false);
             }}
-            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-slate-400 hover:text-[#EC4899] cursor-pointer"
+            className="absolute right-1 top-1/2 -translate-y-1/2 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md text-slate-400 hover:text-[#EC4899] cursor-pointer"
             aria-label="Clear street address"
           >
             <X className="h-4 w-4" />
@@ -260,7 +260,7 @@ function PlacesAutocompleteInner({
                 <button
                   type="button"
                   onClick={() => void handleSelect(suggestion)}
-                  className={`flex w-full items-start gap-2.5 px-3.5 py-2.5 text-left text-sm transition-colors cursor-pointer ${
+                  className={`flex min-h-[44px] w-full items-start gap-2.5 px-3.5 py-2.5 text-left text-sm transition-colors cursor-pointer ${
                     isHighlighted
                       ? 'bg-fuchsia-100/90 dark:bg-fuchsia-900/60'
                       : 'hover:bg-fuchsia-50 dark:hover:bg-fuchsia-950/60'
@@ -305,7 +305,7 @@ export function AddressAutocompleteInput(props: AddressAutocompleteProps) {
           onChange={(e) => props.onChange(e.target.value)}
           placeholder={props.placeholder || 'e.g., 8306 Chappelle Way SW'}
           autoComplete="street-address"
-          className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#170C30] pl-10 pr-3.5 py-3 text-sm text-[#1E0A3C] dark:text-white placeholder:text-slate-400 focus:border-[#EC4899] focus:outline-none focus:ring-2 focus:ring-[#EC4899]/25"
+          className="w-full rounded-xl border-2 border-fuchsia-200 dark:border-fuchsia-800/70 bg-white dark:bg-[#170C30] pl-10 pr-3.5 py-3 text-base text-[#1E0A3C] dark:text-white placeholder:text-slate-400 focus:border-[#EC4899] focus:outline-none focus:ring-2 focus:ring-[#EC4899]/25"
         />
       </div>
     );

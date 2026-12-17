@@ -66,7 +66,11 @@ export function Layout({
       )}
 
       {/* Vibrant Top Bar with Prominent Bright / Dark Theme Toggle */}
-      <header className="sticky top-0 z-40 border-b border-fuchsia-200/80 dark:border-fuchsia-800/50 bg-white/92 dark:bg-[#110726]/92 backdrop-blur-md">
+      <header
+        className={`sticky top-0 z-40 border-b border-fuchsia-200/80 dark:border-fuchsia-800/50 bg-white/92 dark:bg-[#110726]/92 backdrop-blur-md ${
+          currentPath === '/booking' ? 'booking-safe-header' : ''
+        }`}
+      >
         <div className="h-1 w-full bg-gradient-to-r from-[#EC4899] via-[#A855F7] to-[#06B6D4]" />
         <div className="mx-auto flex h-18 max-w-7xl items-center justify-between gap-4 sm:gap-6 px-4 sm:px-6 lg:px-8">
           {/* Zone 1: Official Tidyups Logo & Wordmark */}
@@ -257,7 +261,11 @@ export function Layout({
       <main className="flex-1">{children}</main>
 
       {/* Vibrant Pink & Purple Upper Footer + Screenshot-Matched Neon Bold Bottom Bar */}
-      <footer className="relative overflow-hidden bg-gradient-to-br from-[#6D28D9] via-[#A21CAF] to-[#EC4899] dark:from-[#1B083E] dark:via-[#6B126E] dark:to-[#9D174D] text-white">
+      <footer
+        className={`relative overflow-hidden bg-gradient-to-br from-[#6D28D9] via-[#A21CAF] to-[#EC4899] dark:from-[#1B083E] dark:via-[#6B126E] dark:to-[#9D174D] text-white ${
+          currentPath === '/booking' ? 'booking-safe-footer' : ''
+        }`}
+      >
         <div className="h-1.5 w-full bg-gradient-to-r from-[#34D399] via-[#38BDF8] via-[#FACC15] to-[#FF4D9D]" />
         <div className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-[#22D3EE]/20 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-[#F472B6]/25 blur-3xl" />
